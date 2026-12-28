@@ -215,4 +215,7 @@ def baslat():
             bot.remove_webhook()
             bot.infinity_polling(timeout=20, long_polling_timeout=10)
         except Exception: time.sleep(3)
+threading.Thread(target=baslat, daemon=True).start()
+threading.Thread(target=zamanlayici, daemon=True).start()
+app.run(host="0.0.0.0", port=int(os.environ.get("PORT", 10000)))
 
