@@ -40,7 +40,7 @@ def gonder(cid, metin):
 
 def ai_sor(prompt):
     ayar = types.GenerateContentConfig(temperature=0.1)
-    for m in ["gemini-3.5-flash-lite", "gemini-2.5-flash", "gemini-2.5-flash-lite"]:
+    for m in ["gemini-2.5-flash", "gemini-3.5-flash-lite", "gemini-2.5-flash-lite"]:
         try: return ai_client.models.generate_content(model=m, contents=prompt, config=ayar).text
         except Exception: time.sleep(1)
     raise Exception("AI yoğun, tekrar dene.")
@@ -114,51 +114,47 @@ def veri_cek(spor, saat=36):
     return res
     def analiz_yap(lig, veri):
     s = len(veri["maclar"])
-    p = f"""Sen uzman bir {lig} analistisin. MAÇLAR ({s}): {veri['maclar']}
-GÜNCEL SAKATLIKLAR: {veri['sakat']}
-TÜM BÜROLAR ANA OYUNCU HAVUZU: {veri['ana']}
-ALTERNATİF OYUNCU HAVUZU: {veri['alt']}
-
+    p = f"""Sen uzman bir {lig} analistisin. MAÇLAR ({s}): {veri['maclar']} | SAKATLAR: {veri['sakat']} | ANA HAVUZ: {veri['ana']} | ALT HAVUZ: {veri['alt']}
     KESİN KURALLAR:
-    1. YILDIZ + ROL OYUNCUSU DENGESİ (DEĞER ODAĞI): Ne sadece süper yıldızları seç ne de yıldızları tamamen dışla! Her maçta oyuncunun isminin büyüklüğüne göre değil, TAKIM OYUN TARZINA (tempo, boyalı alan zaafı, üçlük savunması) ve GÜNCEL EKSİKLERE göre baremi en değerli ve gelme ihtimali en mantıklı olan oyuncuyu seç. Bülten genelinde hem yıldız isimler hem de eksiklerden faydalanan rol oyuncuları dengeli şekilde yer alsın.
+    1. EN MANTIKLI TERCİH ÖNCELİĞİ (ZORUNLU EŞİT DAĞILIM YOK): Sayı, Ribaund ve Asist marketlerini eşit dağıtmak zorunda değilsin! Takım oyun tarzına (tempo, savunma zaafı), eşleşmelere ve sakatlıklara bakarak o gün gelme ihtimali en yüksek, en mantıklı bahis hangisiyse (ister 3'ü de Sayı, ister Ribaund veya Asist) özgürce onu seç. Hem yıldızlara hem rol oyuncularına değerine göre yer ver.
     2. SADECE OYUNCU BAHİSİ: Asla maç sonucu, handikap veya takım toplam sayı verme! Sadece Oyuncu Sayı, Ribaund ve Asist bahisi ver.
     3. BAREM KİLİDİ: İlk 2 bölümde SADECE `ANA HAVUZ` listesindeki sayıları kullan, asla 1 sayı yukarı yuvarlama (5.5 ise 5.5 Asist Üst / 6+ Asist yaz).
-    4. 'EN NET 3 KİLİT TERCİH' mutlaka 3 FARKLI MAÇTAN seçilsin (1 Sayı, 1 Ribaund, 1 Asist).
-    5. MERDİVEN ADAYI: Yukarıda seçtiğin oyunculardan FARKLI, `ALT HAVUZ` listesinde en az 3 kademesi açık olan ve maç eşleşmesine göre tavan yapmaya en uygun oyuncuyu seç; İddaa formatında (15+ / 18+ / 21+ gibi) yaz.
+    4. 'EN NET 3 KİLİT TERCİH' mutlaka 3 FARKLI MAÇTAN seçilsin.
+    5. MERDİVEN ADAYI: Yukarıda seçtiğin oyunculardan TAMAMEN FARKLI, `ALT HAVUZ` listesinde en az 3 kademesi açık olan ve maç eşleşmesine göre tavan yapmaya en uygun oyuncuyu seç; İddaa formatında (15+ / 18+ / 21+ gibi) yaz.
     6. SIFIR UYDURMA YASAĞI: Sakatlıktan bahsederken SADECE `SAKATLAR` listesinde o takımın karşısında yazan isimleri kullan, listede yoksa sakatlıktan bahsetme. Maddeler arası 1 boş satır bırak, yıldız (*) kullanma.
-    
-ŞABLON:
-🔒 {lig} EN NET 3 KİLİT TERCİH
 
-1) [1. Farklı Maç]
-🎯 [Oyuncu] — [Ana Barem Üst] ([Tam Sayı+]) (Oran: [Oran])
-📌 Neden: [1-2 kısa cümle]
+    ŞABLON:
+    🔒 {lig} EN NET 3 KİLİT TERCİH
 
-2) [2. Farklı Maç]
-🎯 [Oyuncu] — [Ana Barem Üst] ([Tam Sayı+]) (Oran: [Oran])
-📌 Neden: [1-2 kısa cümle]
+    1) [1. Farklı Maç]
+    🎯 [Oyuncu] — [Ana Barem + Sayı/Ribaund/Asist Üst] ([Tam Sayı+]) (Oran: [Oran])
+    📌 Neden: [1-2 kısa cümle]
 
-3) [3. Farklı Maç]
-🎯 [Oyuncu] — [Ana Barem Üst] ([Tam Sayı+]) (Oran: [Oran])
-📌 Neden: [1-2 kısa cümle]
+    2) [2. Farklı Maç]
+    🎯 [Oyuncu] — [Ana Barem + Sayı/Ribaund/Asist Üst] ([Tam Sayı+]) (Oran: [Oran])
+    📌 Neden: [1-2 kısa cümle]
 
-━━━━━━━━━━━━━━━━━━━━
+    3) [3. Farklı Maç]
+    🎯 [Oyuncu] — [Ana Barem + Sayı/Ribaund/Asist Üst] ([Tam Sayı+]) (Oran: [Oran])
+    📌 Neden: [1-2 kısa cümle]
 
-📋 TÜM {lig} BÜLTENİ ({s} MAÇ)
+    ━━━━━━━━━━━━━━━━━━━━
 
-1) [Maç]
-🎯 [Oyuncu] — [Ana Barem Üst] ([Tam Sayı+]) (Oran: [Oran])
-📌 Neden: [1-2 kısa cümle]
+    📋 TÜM {lig} BÜLTENİ ({s} MAÇ)
 
-(Tüm {s} maçı aralarında 1 boş satırla yaz)
+    1) [Maç]
+    🎯 [Oyuncu] — [Ana Barem + Sayı/Ribaund/Asist Üst] ([Tam Sayı+]) (Oran: [Oran])
+    📌 Neden: [1-2 kısa cümle]
 
-━━━━━━━━━━━━━━━━━━━━
+    (Tüm {s} maçı aralarında 1 boş satırla yaz)
 
-🪜 {lig} MERDİVEN ADAYI
+    ━━━━━━━━━━━━━━━━━━━━
 
-👤 [Yukarıdakilerden Farklı Oyuncu] ([Maç])
-📈 Basamaklar: [1. Basamak]+ / [2. Basamak]+ / [3. Basamak]+
-📌 Neden: [1-2 kısa cümle]"""
+    🪜 {lig} MERDİVEN ADAYI
+
+    👤 [Yukarıdakilerden Farklı Oyuncu] ([Maç])
+    📈 Basamaklar: [1. Basamak]+ / [2. Basamak]+ / [3. Basamak]+
+    📌 Neden: [1-2 kısa cümle]"""
     return ai_sor(p)
 
 @bot.message_handler(commands=['start', 'yardim'])
@@ -197,7 +193,7 @@ def cmd_paylas(m):
     bot.reply_to(m, f"✍️ {lig} kanal metni hazırlanıyor...")
     v = veri_cek("basketball_euroleague" if el else "basketball_nba", 72 if el else 36)
     if not v["maclar"]: return bot.reply_to(m, f"⚠️ Veri yok ({v.get('hata', '')})")
-    p = f"SAKATLAR: {v['sakat']} | ANA HAVUZ ({lig}): {v['ana']}\nKESİN KURAL: Sadece OYUNCU bahisi (1 Sayı, 1 Ribaund, 1 Asist) seç! Sürekli süper yıldız seçme, eksiklerden veya oyun tarzından faydalanacak rol oyuncularına (gizli fırsatlara) öncelik ver. 3 FARKLI MAÇTAN seç, baremi yuvarlama (5.5 ise 5.5 Üst / 6+ yaz). Sakatlık uydurma. Telegram kanalında doğrudan paylaşılacak akıcı, samimi 'ben' diliyle gönderi hazırla. Yıldız (*) kullanma, maddeler arası 1 boş satır bırak, en alta beğeni isteyen kapanış ekle."
+    p = f"SAKATLAR: {v['sakat']} | ANA HAVUZ ({lig}): {v['ana']}\nKESİN KURAL: Sadece OYUNCU bahisi (Sayı, Ribaund veya Asist arasından en mantıklı 3 tanesini) seç! Eşit dağıtmak zorunda değilsin, hangisi en bankoysa onu al. 3 FARKLI MAÇTAN seç, baremi yuvarlama (5.5 ise 5.5 Üst / 6+ yaz). Sakatlık uydurma. Telegram kanalında doğrudan paylaşılacak akıcı, samimi 'ben' diliyle gönderi hazırla. Yıldız (*) kullanma, maddeler arası 1 boş satır bırak, en alta beğeni isteyen kapanış ekle."
     try: gonder(m.chat.id, ai_sor(p))
     except Exception as e: bot.reply_to(m, f"⚠️ Hata: {e}")
 
@@ -205,11 +201,32 @@ def cmd_paylas(m):
 def cmd_kupon(m):
     el = m.text.startswith('/elkupon')
     if not yetkili(m) or spam(m.chat.id, "k"): return
-    lig = "EuroLeague" if el else "NBA"
-    bot.reply_to(m, f"🎟️ {lig} Kasa Katlama hazırlanıyor...")
+    lig = "EUROLEAGUE" if el else "NBA"
+    bot.reply_to(m, f"🎟️ {lig} Kasa Katlama kombinesi hazırlanıyor...")
     v = veri_cek("basketball_euroleague" if el else "basketball_nba", 72 if el else 36)
     if not v["maclar"]: return bot.reply_to(m, f"⚠️ Veri yok ({v.get('hata', '')})")
-    p = f"SAKATLAR: {v['sakat']} | ANA HAVUZ ({lig}): {v['ana']}\nSADECE standart ana oyuncu baremlerinden 2 FARKLI MAÇTAN en sağlam 2 oyuncu tercihini (rol oyuncuları dahil) birleştirip '{lig} Kasa Katlama 2'li Kombinesi' oluştur. Sakatlık uydurma, yıldız (*) kullanma, maddeler arası 1 boş satır bırak, toplam oranı yaz."
+    p = f"""SAKATLAR: {v['sakat']} | ANA HAVUZ ({lig}): {v['ana']}
+    KESİN KURALLAR:
+    1. SADECE standart ana oyuncu baremlerinden 2 FARKLI MAÇTAN en sağlam 2 oyuncu tercihini seç.
+    2. HİÇBİR YERDE yıldız (*) işareti veya İngilizce terim (Player Points, Over vb.) kullanma! Tamamen Türkçe yaz.
+    3. Baremi asla yuvarlama (5.5 ise '5.5 Asist Üst / 6+ Asist' yaz).
+    4. Yurt dışı oranını API'den al, İddaa tahmini oranını ise yurt dışı oranının yaklaşık %12-15 altı olarak hesapla ve çarpımlarını en alta yaz.
+
+    ŞABLON:
+    🎟️ {lig} GECENİN KASA KATLAMA KOMBİNESİ
+
+    1) [1. Maç]
+    🎯 [Oyuncu Adı] — [Barem Üst] / [Tam Sayı+]
+    📊 Yurt Dışı: [YD Oran] | İddaa Tahmini: [İddaa Oran]
+    📌 Neden: [1 kısa cümle]
+
+    2) [2. Maç]
+    🎯 [Oyuncu Adı] — [Barem Üst] / [Tam Sayı+]
+    📊 Yurt Dışı: [YD Oran] | İddaa Tahmini: [İddaa Oran]
+    📌 Neden: [1 kısa cümle]
+
+    ━━━━━━━━━━━━━━━━━━━━
+    💰 Toplam Oran: Yurt Dışı [YD Toplam] | İddaa ~[İddaa Toplam]"""
     try: gonder(m.chat.id, ai_sor(p))
     except Exception as e: bot.reply_to(m, f"⚠️ Hata: {e}")
 
@@ -219,9 +236,9 @@ def cmd_tek(m):
     el = m.text.startswith('/elmac')
     ad = m.text.replace('/elmac', '').replace('/mac', '').strip()
     if not ad: return bot.reply_to(m, "Örnek: /mac Boston - Cleveland")
-    bot.reply_to(m, f"🔍 {ad} geniş kadro havuzuyla analiz ediliyor...")
+    bot.reply_to(m, f"🔍 {ad} analiz ediliyor...")
     v = veri_cek("basketball_euroleague" if el else "basketball_nba", 96 if el else 36)
-    p = f"SAKATLAR: {v['sakat']} | ANA: {v['ana']} | ALT: {v['alt']}\n'{ad}' maçı için geniş oyuncu havuzundan (rol oyuncuları dahil) En Net Sayı, En Net Ribaund, En Net Asist tercihini ve alternatif baremi açık farklı bir oyuncudan 3 basamaklı Merdiven Adayını yaz. Sakatlık uydurma, yıldız (*) kullanma, maddeler arası 1 boş satır bırak."
+    p = f"SAKATLAR: {v['sakat']} | ANA: {v['ana']} | ALT: {v['alt']}\n'{ad}' maçı için standart ana baremlerden En Net Sayı, En Net Ribaund, En Net Asist tercihini ve alternatif baremi açık farklı bir oyuncudan 3 basamaklı Merdiven Adayını yaz. Sakatlık uydurma, yıldız (*) kullanma, maddeler arası 1 boş satır bırak."
     try: gonder(m.chat.id, ai_sor(p))
     except Exception as e: bot.reply_to(m, f"⚠️ Hata: {e}")
 
@@ -233,6 +250,7 @@ def zamanlayici():
             g = tr.strftime("%Y-%m-%d")
             if YETKILI_ID != 0 and tr.hour == 0 and tr.minute == 30 and ng != g:
                 ng = g
+                veri_cache.clear()
                 v = veri_cek("basketball_nba", 36)
                 if v["maclar"]:
                     s = analiz_yap("NBA", v)
@@ -240,6 +258,7 @@ def zamanlayici():
                     gonder(YETKILI_ID, "🌙 Saat 00:30 Otomatik NBA Analizi:\n\n" + s)
             if YETKILI_ID != 0 and tr.hour == 18 and tr.minute == 30 and eg != g:
                 eg = g
+                veri_cache.clear()
                 v = veri_cek("basketball_euroleague", 12)
                 if v["maclar"]:
                     s = analiz_yap("EUROLEAGUE", v)
@@ -258,5 +277,3 @@ def baslat():
 threading.Thread(target=baslat, daemon=True).start()
 threading.Thread(target=zamanlayici, daemon=True).start()
 app.run(host="0.0.0.0", port=int(os.environ.get("PORT", 10000)))
-
-    
