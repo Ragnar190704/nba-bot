@@ -39,7 +39,8 @@ def uzun_mesaj_gonder(chat_id, metin):
 
 def gercek_nba_verilerini_cek():
     sonuc = {"maclar": [], "oyuncu_baremleri": [], "sakatliklar": []}
-    odds_url = "https://the-odds-api.com"
+    odds_domain = "api." + "the-odds-api.com"
+    odds_url = f"https://{odds_domain}/v4/sports/basketball_nba/odds"
     
     # Sadece önümüzdeki 26 saat içindeki (o gecenin bülteni) maçları filtrele
     su_an = datetime.now(timezone.utc)
@@ -60,7 +61,7 @@ def gercek_nba_verilerini_cek():
             oyuncu_listesi = []
             for m in maclar:
                 m_id = m.get("id")
-                p_url = f"https://the-odds-api.com{m_id}/odds"
+                p_url = f"https://{odds_domain}/v4/sports/basketball_nba/events/{m_id}/odds"
                 p_params = {
                     "apiKey": ODDS_API_KEY,
                     "regions": "us",
@@ -80,7 +81,8 @@ def gercek_nba_verilerini_cek():
         sonuc["hata_odds"] = str(e)
 
     try:
-        inj_url = "https://espn.com"
+        espn_domain = "site.api." + "espn.com"
+        inj_url = f"https://{espn_domain}/apis/site/v2/sports/basketball/nba/injuries"
         ir = requests.get(inj_url, timeout=8)
         if ir.status_code == 200:
             data = ir.json()
@@ -146,7 +148,7 @@ def gunun_analizi(message):
     """
     try:
         cevap = ai_client.models.generate_content(
-            model="gemini-2.5-flash",
+            model="gemini-3.5-flash-lite",
             contents=istek,
         )
         uzun_mesaj_gonder(message.chat.id, cevap.text)
@@ -181,7 +183,7 @@ def ozel_mac_analizi(message):
     """
     try:
         cevap = ai_client.models.generate_content(
-            model="gemini-2.5-flash",
+            model="gemini-3.5-flash-lite",
             contents=istek,
         )
         uzun_mesaj_gonder(message.chat.id, cevap.text)
@@ -202,3 +204,4 @@ if __name__ == "__main__":
     threading.Thread(target=botu_baslat, daemon=True).start()
     port = int(os.environ.get("PORT", 10000))
     app.run(host="0.0.0.0", port=port)
+    
