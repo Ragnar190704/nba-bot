@@ -15,6 +15,9 @@ bot = telebot.TeleBot(TELEGRAM_TOKEN)
 ai_client = genai.Client(api_key=GEMINI_API_KEY)
 app = Flask(__name__)
 
+# Çift mesaj gitmesini önleyen kilit
+son_istek_zamani = {}
+
 @app.route('/')
 def ana_sayfa():
     return "NBA Analiz Botu Aktif!"
@@ -74,7 +77,6 @@ def gercek_nba_verilerini_cek():
                 pr = requests.get(p_url, params=p_params, timeout=10)
                 if pr.status_code == 200:
                     veri = pr.json()
-                    # Sadece ilk büroyu alarak veri şişmesini önle (tüm maçlar sığsın)
                     if veri.get("bookmakers"):
                         veri["bookmakers"] = veri["bookmakers"][:1]
                     oyuncu_listesi.append({
@@ -93,15 +95,14 @@ def gercek_nba_verilerini_cek():
         ir = requests.get(inj_url, timeout=8)
         if ir.status_code == 200:
             data = ir.json()
-            for takim in data.get("injuries", []):
-                t_adi = takim.get("displayName", "")
-                eksikler = [
-                    f"{i.get('athlete', {}).get('displayName')} ({i.get('status')})"
-                    for i in takim.get("injuries", [])
-                    if i.get('status') in ['Out', 'Doubtful', 'Questionable', 'Day-To-Day']
-                ]
-                if eksikler:
-                    sonuc["sakatliklar"][t_adi] = eksikler
+            for grup in data.get("injuries", []):
+                for i in grup.get("injuries", []):
+                    sporcu = i.get("athlete", {})
+                    ad = sporcu.get("displayName")
+                    takim = sporcu.get("team", {}).get("displayName") or grup.get("displayName", "Bilinmeyen Takım")
+                    durum = i.get("status", "")
+                    if ad and durum in ["Out", "Doubtful", "Questionable", "Day-To-Day"]:
+                        sonuc["sakatliklar"].setdefault(takim, []).append(f"{ad} ({durum})")
     except Exception:
         pass
 
@@ -112,14 +113,20 @@ def karsilama(message):
     metin = (
         "🏀 NBA Analiz Botu Aktif\n\n"
         "Komutlar:\n"
-        "• /analiz - O gecenin bültenindeki TÜM maçlar için gerçek sakatlıklara ve oyun tarzına göre Sayı, Ribaund ve Asist tercihleri sunar.\n"
+        "• /analiz - En üstte gecenin en net 3 kilit tercihini, altında ise bültendeki TÜM maçların Sayı/Ribaund/Asist analizini sunar.\n"
         "• /mac Takım1 - Takım2 - Tek bir maçın detaylı Sayı/Ribaund/Asist analizini yapar."
     )
     bot.reply_to(message, metin)
 
 @bot.message_handler(commands=['analiz'])
 def gunun_analizi(message):
-    bot.reply_to(message, "⏳ Bültendeki tüm maçlar, güncel sakatlıklar ve Sayı/Ribaund/Asist baremleri taranıyor... Lütfen 20-30 saniye bekleyin.")
+    chat_id = message.chat.id
+    simdi = time.time()
+    if chat_id in son_istek_zamani and simdi - son_istek_zamani[chat_id] < 15:
+        return
+    son_istek_zamani[chat_id] = simdi
+
+    bot.reply_to(message, "⏳ Gecenin en net 3 kilidi ve tüm bültenin Sayı/Ribaund/Asist analizleri hazırlanıyor... Lütfen 20 saniye bekleyin.")
     canli_veri = gercek_nba_verilerini_cek()
     if not canli_veri.get("mac_listesi"):
         hata_detay = canli_veri.get("hata_odds", "Bugün için maç bulunamadı veya bağlantı hatası")
@@ -129,25 +136,42 @@ def gunun_analizi(message):
     mac_sayisi = len(canli_veri["mac_listesi"])
     istek = f"""
     Sen profesyonel bir NBA bahis analistisin. 
-    BÜLTEN MAÇLARI: {canli_veri['mac_listesi']}
-    GÜNCEL SAKATLIK LİSTESİ (TAKIM BAZLI): {canli_veri['sakatliklar']}
+    BÜLTEN MAÇLARI ({mac_sayisi} MAÇ): {canli_veri['mac_listesi']}
+    GÜNCEL SAKATLIK LİSTESİ: {canli_veri['sakatliklar']}
     OYUNCU BAREMLERİ VE ORANLAR: {canli_veri['oyuncu_baremleri']}
 
     KESİN KURALLAR:
-    1. Bültendeki {mac_sayisi} maçın TAMAMINI sırayla analiz et. Hiçbir maçı atlama. (Eğer bir maçın oyuncu baremi henüz açılmamışsa o maç için 'Oyuncu baremleri henüz açılmadı' notu düşüp geç, asla oyuncu uydurma).
-    2. SAKATLIK UYDURMA YASAĞI: Bir takımdaki eksiklerden bahsederken SADECE yukarıdaki `GÜNCEL SAKATLIK LİSTESİ` içinde o takımın adının karşısında yazan oyuncuları kullan. Listede adı geçmeyen hiçbir oyuncuya 'sakat' veya 'yok' deme. Oyuncuların takımlarını asla karıştırma.
-    3. SAYI, RİBAUND VE ASİST DENGESİ: Sadece sayı bahisi verme! Takımların oyun tarzlarına (tempo, boyalı alan savunması, asist izin oranı) ve gerçek sakatlıkların açtığı dakikalara göre bülten genelinde SAYI, RİBAUND ve ASİST tercihlerini dengeli dağıt.
-    4. ORAN SEÇİMİ: Hem 1.75-2.10 bandındaki ana baremleri hem alternatif baremleri serbestçe kullan.
-    5. Gecenin Merdiven Adayı için yukarıdaki listede seçtiğin oyunculardan FARKLI, alternatif baremlerde tavan yapabilecek bir oyuncu seç.
-    6. Metni kesinlikle kalabalık yapma, yıldız (*) kullanma, aşağıdaki şablonun dışına çıkma:
+    1. İKİ BÖLÜMLÜ YAPI:
+       - İlk bölümde, tüm bülten içinden gelme ihtimali en yüksek, en banko EN NET 3 TERCİHİ (1.65 - 1.95 oran aralığı öncelikli) seç.
+       - İkinci bölümde, bültende yer alan {mac_sayisi} maçın TAMAMINI (hiçbir maçı atlamadan) tek tek listele ve her maç için takım oyun tarzları ile sakatlıklara bakarak en mantıklı Sayı, Ribaund veya Asist tercihini yaz. (Eğer bir maçın oyuncu baremi henüz açılmamışsa 'Oyuncu baremleri henüz açılmadı' yazıp geç, asla oyuncu uydurma).
+    2. SIFIR SAKATLIK UYDURMA YASAĞI: Sakatlıklardan bahsederken SADECE yukarıdaki `GÜNCEL SAKATLIK LİSTESİ` içinde yazan isimleri ve o ismin karşısındaki takımı kullan. Listede olmayan hiçbir oyuncuya 'sakat' veya 'yok' deme. Bir takımın sakatı listede yoksa sakatlıktan hiç bahsetme, sadece takım temposu ve eşleşme üzerinden gerekçe yaz.
+    3. SAYI, RİBAUND VE ASİST DENGESİ: Sadece sayı bahisi verme! Takımların temposuna, boyalı alan savunmasına ve asist izin oranlarına göre SAYI, RİBAUND ve ASİST tercihlerini dengeli dağıt.
+    4. Merdiven adayı için yukarıdaki listede seçtiğin oyunculardan FARKLI, tavan yapmaya en uygun tek bir oyuncu seç.
+    5. Yıldız (*) işareti veya gereksiz parantezler kullanma. Sadece aşağıdaki sade şablonu uygula:
 
-    🔥 GECENİN TÜM NBA BÜLTENİ TERCİHLERİ ({mac_sayisi} MAÇ)
+    🔒 GECENİN EN NET 3 KİLİT TERCİHİ
 
     1) [Ev Sahibi - Deplasman]
     🎯 [Oyuncu Adı] — [Barem + Sayı / Ribaund / Asist] (Yurt dışı: [Oran])
-    📌 Neden: [Gerçek sakatlık veya takım oyun tarzı gerekçesi - maksimum 2 kısa cümle.]
+    📌 Neden: [En net istatistiksel / oyun tarzı / eksik gerekçesi - maksimum 2 kısa cümle.]
 
-    (Tüm maçları 2, 3, 4... şeklinde sırayla yaz)
+    2) [Ev Sahibi - Deplasman]
+    🎯 [Oyuncu Adı] — [Barem + Sayı / Ribaund / Asist] (Yurt dışı: [Oran])
+    📌 Neden: [Maksimum 2 kısa cümle.]
+
+    3) [Ev Sahibi - Deplasman]
+    🎯 [Oyuncu Adı] — [Barem + Sayı / Ribaund / Asist] (Yurt dışı: [Oran])
+    📌 Neden: [Maksimum 2 kısa cümle.]
+
+    ──────────────
+
+    📋 TÜM NBA BÜLTENİ ANALİZİ ({mac_sayisi} MAÇ)
+
+    1) [Ev Sahibi - Deplasman]
+    🎯 [Oyuncu Adı] — [Barem + Sayı / Ribaund / Asist] (Yurt dışı: [Oran])
+    📌 Neden: [Oyun tarzı ve eksiklere göre kısa gerekçe - maksimum 2 kısa cümle.]
+
+    (Bültendeki {mac_sayisi} maçın tamamını 2, 3, 4... şeklinde sırayla yaz)
 
     ──────────────
 
@@ -162,7 +186,7 @@ def gunun_analizi(message):
             model="gemini-3.5-flash-lite",
             contents=istek,
         )
-        uzun_mesaj_gonder(message.chat.id, cevap.text)
+        uzun_mesaj_gonder(chat_id, cevap.text)
     except Exception as e:
         bot.reply_to(message, f"⚠️ Yapay zeka yanıt hatası: {e}")
 
@@ -182,13 +206,13 @@ def ozel_mac_analizi(message):
     
     🏀 {mac_adi}
     
-    1) Sayı Tercihi: [Oyuncu — Barem (Yurt dışı oranı)]
+    1) En Net Sayı Tercihi: [Oyuncu — Barem (Yurt dışı oranı)]
     📌 Neden: [1-2 kısa cümle]
 
-    2) Ribaund Tercihi: [Oyuncu — Barem (Yurt dışı oranı)]
+    2) En Net Ribaund Tercihi: [Oyuncu — Barem (Yurt dışı oranı)]
     📌 Neden: [1-2 kısa cümle]
 
-    3) Asist Tercihi: [Oyuncu — Barem (Yurt dışı oranı)]
+    3) En Net Asist Tercihi: [Oyuncu — Barem (Yurt dışı oranı)]
     📌 Neden: [1-2 kısa cümle]
 
     🪜 Maçın Merdiven Adayı: [Oyuncu — 3 Basamak]
@@ -216,5 +240,4 @@ def botu_baslat():
 if __name__ == "__main__":
     threading.Thread(target=botu_baslat, daemon=True).start()
     port = int(os.environ.get("PORT", 10000))
-    app.run(host="0.0.0.0", port=port)
     
