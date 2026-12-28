@@ -39,8 +39,7 @@ def uzun_mesaj_gonder(chat_id, metin):
 
 def gercek_nba_verilerini_cek():
     sonuc = {"maclar": [], "oyuncu_baremleri": [], "sakatliklar": []}
-    odds_domain = "https://the-odds-api.com"
-    odds_url = f"https://{odds_domain}/v4/sports/basketball_nba/odds"
+    odds_url = "https://the-odds-api.com"
     
     # Sadece önümüzdeki 26 saat içindeki (o gecenin bülteni) maçları filtrele
     su_an = datetime.now(timezone.utc)
@@ -61,7 +60,7 @@ def gercek_nba_verilerini_cek():
             oyuncu_listesi = []
             for m in maclar:
                 m_id = m.get("id")
-                p_url = f"https://{odds_domain}/v4/sports/basketball_nba/events/{m_id}/odds"
+                p_url = f"https://the-odds-api.com{m_id}/odds"
                 p_params = {
                     "apiKey": ODDS_API_KEY,
                     "regions": "us",
@@ -71,7 +70,6 @@ def gercek_nba_verilerini_cek():
                 pr = requests.get(p_url, params=p_params, timeout=10)
                 if pr.status_code == 200:
                     veri = pr.json()
-                    # Yapay zekanın boğulmaması için sadece ilk 2 bahis bürosunun oranlarını al
                     if veri.get("bookmakers"):
                         veri["bookmakers"] = veri["bookmakers"][:2]
                     oyuncu_listesi.append(veri)
@@ -82,8 +80,7 @@ def gercek_nba_verilerini_cek():
         sonuc["hata_odds"] = str(e)
 
     try:
-        espn_domain = "https://espn.com"
-        inj_url = f"https://{espn_domain}/apis/site/v2/sports/basketball/nba/injuries"
+        inj_url = "https://espn.com"
         ir = requests.get(inj_url, timeout=8)
         if ir.status_code == 200:
             data = ir.json()
