@@ -64,7 +64,7 @@ def havuz(bms):
                 if o.get("name") == "Over" and o.get("description") and o.get("point") is not None:
                     hv.setdefault(o["description"], []).append(f"{mk['key']}:{o['point']}({o['price']})")
     return hv
-    def veri_cek(spor, saat=36):
+def veri_cek(spor, saat=36):
     now = time.time()
     if spor in veri_cache and now - veri_cache[spor]["t"] < 10800: return veri_cache[spor]["d"]
     res = {"maclar": [], "ana": [], "alt": [], "sakat": {}, "hata": ""}
@@ -121,7 +121,8 @@ def cmd_value(m):
     p = f"{lig} istatistik uzmanısın. MAÇLAR: {v['maclar']} | SAKATLAR: {v['sakat']} | ANA: {v['ana']}. Takım oyun tarzlarına (tempo, boyalı alan savunması, asist izni) ve SAKATLAR listesindeki yıldızların yokluğunda rolü/dakikası artacak yan parça oyuncularına odaklanarak 3 FARKLI MAÇTAN en değerli (VALUE) 3 oyuncu tercihini (Sayı, Ribaund veya Asist) seç. Sakat uydurma, yuvarlama (5.5 ise 5.5 Üst / 6+ yaz), yıldız (*) kullanma, maddeler arası 1 boş satır bırak.\n\nŞABLON:\n💎 {lig} VALUE (OYUN TARZI & EKSİK) TERCİHLERİ\n\n1) [Maç]\n🔍 Etken: [Oyun Tarzı / Eksik]\n🎯 Value: [Oyuncu] — [Barem Üst] ([Tam Sayı+]) (Oran: [Oran])\n📌 Analiz: [2 kısa cümle]\n\n(3 farklı maçı bu şablonla yaz)"
     try: gonder(m.chat.id, ai_sor(p))
     except Exception as e: bot.reply_to(m, f"⚠️ Hata: {e}")
-    @bot.message_handler(commands=['paylas', 'elpaylas'])
+
+@bot.message_handler(commands=['paylas', 'elpaylas'])
 def cmd_paylas(m):
     el = m.text.startswith('/elpaylas')
     if not yetkili(m) or spam(m.chat.id, "p"): return
@@ -174,8 +175,4 @@ def zamanlayici():
 def baslat():
     while True:
         try: bot.remove_webhook(); bot.infinity_polling(timeout=20, long_polling_timeout=10)
-        except Exception: time.sleep(3)
-
-threading.Thread(target=baslat, daemon=True).start()
-threading.Thread(target=zamanlayici, daemon=True).start()
-app.run(host="0.0.0.0", port=int(os.environ.get("PORT", 10000)))
+        
