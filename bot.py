@@ -17,42 +17,98 @@ app = Flask(__name__)
 def ana_sayfa():
     return "NBA Analiz Botu Aktif!"
 
-def nba_verilerini_cek():
-    url = f"https://the-odds-api.com{ODDS_API_KEY}&regions=us,eu&markets=h2h,totals&oddsFormat=decimal"
+def gercek_nba_verilerini_cek():
+    sonuc = {"maclar_ve_oranlar": [], "sakatliklar": []}
+    
+    # 1. The Odds API'den o gecenin gerçek maçlarını ve alt/üst oranlarını çeker
+    odds_url = "https://the-odds-api.com"
+    params = {
+        "apiKey": ODDS_API_KEY,
+        "regions": "us,eu",
+        "markets": "h2h,totals",
+        "oddsFormat": "decimal"
+    }
     try:
-        yanit = requests.get(url, timeout=10)
-        if yanit.status_code == 200:
-            return yanit.json()[:6]
+        r = requests.get(odds_url, params=params, timeout=10)
+        if r.status_code == 200:
+            maclar = r.json()[:6]
+            sonuc["maclar_ve_oranlar"] = maclar
+            
+            # İlk 3 maç için gerçek oyuncu baremlerini (sayı, ribaund, asist) çeker
+            oyuncu_listesi = []
+            for m in maclar[:3]:
+                m_id = m.get("id")
+                p_url = f"https://the-odds-api.com{m_id}/odds"
+                p_params = {
+                    "apiKey": ODDS_API_KEY,
+                    "regions": "us",
+                    "markets": "player_points,player_rebounds,player_assists",
+                    "oddsFormat": "decimal"
+                }
+                pr = requests.get(p_url, params=p_params, timeout=8)
+                if pr.status_code == 200:
+                    oyuncu_listesi.append(pr.json())
+            sonuc["oyuncu_baremleri"] = oyuncu_listesi
+        else:
+            sonuc["hata_odds"] = f"API Kod: {r.status_code} - {r.text}"
+    except Exception as e:
+        sonuc["hata_odds"] = str(e)
+
+    # 2. ESPN üzerinden güncel NBA sakatlık raporunu çeker
+    try:
+        inj_url = "https://espn.com"
+        ir = requests.get(inj_url, timeout=8)
+        if ir.status_code == 200:
+            data = ir.json()
+            for takim in data.get("injuries", []):
+                t_adi = takim.get("displayName", "")
+                eksikler = [
+                    f"{i.get('athlete', {}).get('displayName')} ({i.get('status')})"
+                    for i in takim.get("injuries", [])[:4]
+                ]
+                if eksikler:
+                    sonuc["sakatliklar"].append(f"{t_adi}: {', '.join(eksikler)}")
     except Exception:
-        return None
-    return None
+        pass
+
+    return sonuc
 
 @bot.message_handler(commands=['start', 'yardim'])
 def karsilama(message):
     metin = (
         "🏀 **NBA Yapay Zeka & Oran Analiz Botu Aktif!**\n\n"
-        "Kullanabileceğin komutlar:\n"
-        "• `/analiz` - Günün NBA maçlarını, yurt dışı oranlarını, sakatlıkları ve takım temposunu tarayıp **en mantıklı oyuncu ve alt/üst bahislerini** önerir.\n"
-        "• `/mac Takım1 - Takım2` - İstediğin tek bir maçı detaylı analiz eder (Örn: `/mac Lakers - Celtics`)."
+        "Komutlar:\n"
+        "• `/analiz` - Bu gecenin **gerçek NBA bültenini**, yurt dışı oyuncu baremlerini ve anlık sakatlık raporunu çekip en mantıklı 3 bahsi önerir.\n"
+        "• `/mac Takım1 - Takım2` - Belirttiğin maçın gerçek oran ve sakatlık analizini yapar."
     )
     bot.reply_to(message, metin, parse_mode="Markdown")
 
 @bot.message_handler(commands=['analiz'])
 def gunun_analizi(message):
-    bot.reply_to(message, "⏳ Günün NBA maçları, yurt dışı oran açıkları ve güncel kadro eksikleri analiz ediliyor... Lütfen 10-15 saniye bekleyin.")
-    oran_verisi = nba_verilerini_cek()
-    istek = f"""
-    Sen profesyonel bir NBA bahis ve istatistik analistisin. 
-    Elimizdeki güncel yurt dışı maç ve barem verileri şunlar: {oran_verisi}
+    bot.reply_to(message, "⏳ Bu gecenin gerçek NBA maçları, yurt dışı oyuncu baremleri ve güncel sakatlık raporu çekiliyor... Lütfen 15 saniye bekleyin.")
     
+    canli_veri = gercek_nba_verilerini_cek()
+    
+    if not canli_veri.get("maclar_ve_oranlar"):
+        hata_detay = canli_veri.get("hata_odds", "Bilinmeyen bağlantı hatası")
+        bot.reply_to(message, f"⚠️ Yurt dışı oran verisi çekilemedi. Lütfen Render'daki `ODDS_API_KEY` anahtarını kontrol edin.\nDetay: {hata_detay}")
+        return
+
+    istek = f"""
+    Sen profesyonel bir NBA bahis analistisin. SADECE aşağıda sana verdiğim CANLI ve GERÇEK verilere dayanarak analiz yap. Listede olmayan hiçbir maçı, oyuncuyu veya eski kadroyu kesinlikle uydurma!
+
+    CANLI VERİLER:
+    {canli_veri}
+
     Görevin:
-    1. Bugünün NBA programındaki maçları, güncel sakatlık/eksik oyuncu durumlarını, takımların oyun temposunu (Pace) ve yukarıdaki yurt dışı oran hareketlerini değerlendir.
-    2. Ağırlıklı olarak **Oyuncu Bahisleri (Sayı, Ribaund, Asist Üst/Alt)** olmak üzere, yanına en güvenilir **Maç Alt/Üst** fırsatlarını da ekleyerek **en mantıklı 3 bahis önerisini** seç.
-    3. Her öneri için şu formatta kısa, net ve Türkçe yanıt ver:
-       🏀 Maç: [Ev Sahibi - Deplasman]
-       🎯 Öneri: [Oyuncu Adı + Barem veya Alt/Üst Seçeneği]
-       📉 Oran / Değer Analizi: [Yurt dışı oranı ve İddaa için dikkat edilmesi gereken oran açığı/barem farkı]
-       💡 Gerekçe: [Sakatlık etkisi, dakika artışı veya takım temposu açıklaması - max 2 cümle]
+    1. Yukarıdaki `maclar_ve_oranlar` ve `oyuncu_baremleri` listesindeki GERÇEK maçları ve GERÇEK baremleri incele.
+    2. `sakatliklar` listesindeki eksik oyuncuların takımlara etkisini ve maç temposunu değerlendir.
+    3. Ağırlıklı olarak **Oyuncu Bahisleri (Sayı, Ribaund, Asist)** ve yanına **Maç Alt/Üst** olmak üzere en mantıklı 3 bahis önerisini seç.
+    4. Her öneriyi şu formatta net ve Türkçe yaz:
+       🏀 Maç: [Gerçek Ev Sahibi - Gerçek Deplasman]
+       🎯 Öneri: [Oyuncu Adı + Gerçek Barem Üst/Alt veya Maç Alt/Üst]
+       📉 Yurt Dışı Oran & Barem: [Verideki gerçek yurt dışı oranı ve İddaa kıyaslama notu]
+       💡 Gerekçe: [Canlı sakatlık raporundaki eksiklerin etkisi ve oyun temposu - max 2 cümle]
     """
     try:
         cevap = ai_client.models.generate_content(
@@ -61,20 +117,23 @@ def gunun_analizi(message):
         )
         bot.send_message(message.chat.id, cevap.text)
     except Exception as e:
-        bot.reply_to(message, f"⚠️ Analiz sırasında bir hata oluştu: {e}")
+        bot.reply_to(message, f"⚠️ Yapay zeka yanıt hatası: {e}")
 
 @bot.message_handler(commands=['mac'])
 def ozel_mac_analizi(message):
     mac_adi = message.text.replace('/mac', '').strip()
     if not mac_adi:
-        bot.reply_to(message, "Lütfen komutun yanına maç adını yazın. Örnek:\n`/mac Boston Celtics - Miami Heat`", parse_mode="Markdown")
+        bot.reply_to(message, "Lütfen komutun yanına maç adını yazın. Örnek:\n`/mac Lakers - Celtics`", parse_mode="Markdown")
         return
-    bot.reply_to(message, f"🔍 **{mac_adi}** maçı için kadro eksikleri, oyuncu eşleşmeleri ve oran fırsatları taranıyor...", parse_mode="Markdown")
+    bot.reply_to(message, f"🔍 **{mac_adi}** için canlı oranlar ve sakatlık raporu çekiliyor...", parse_mode="Markdown")
+    canli_veri = gercek_nba_verilerini_cek()
     istek = f"""
-    NBA'deki '{mac_adi}' karşılaşmasını detaylı analiz et.
-    Güncel sakat/eksik oyuncuları, takımların savunma zaafiyetlerini ve temposunu dikkate alarak:
-    - En mantıklı 2 **Oyuncu Bahsi** (Sayı/Ribaund/Asist)
-    - En mantıklı 1 **Maç Alt/Üst** tahminini gerekçeleriyle ve yurt dışı barem beklentisiyle Türkçe olarak yaz.
+    Aşağıdaki CANLI NBA verilerini kullanarak '{mac_adi}' maçını analiz et. Veride olmayan hiçbir bilgi uydurma!
+    CANLI VERİ: {canli_veri}
+    
+    Bu maçtaki gerçek yurt dışı oranlarına ve canlı sakatlık listesine göre:
+    - En mantıklı 2 **Oyuncu Bahsi**
+    - En mantıklı 1 **Maç Alt/Üst** tahminini gerekçeleriyle Türkçe yaz.
     """
     try:
         cevap = ai_client.models.generate_content(
@@ -83,7 +142,7 @@ def ozel_mac_analizi(message):
         )
         bot.send_message(message.chat.id, cevap.text)
     except Exception as e:
-        bot.reply_to(message, f"⚠️ Hata oluştu: {e}")
+        bot.reply_to(message, f"⚠️ Hata: {e}")
 
 def botu_baslat():
     bot.infinity_polling()
