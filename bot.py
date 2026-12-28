@@ -42,19 +42,8 @@ def ai_sor(prompt):
     raise Exception("AI yoğun, tekrar dene.")
 
 def sakatlik_cek():
-    sk = {}
-    try:
-        ed = "site.api." + "espn.com"
-        r = requests.get(f"https://{ed}/apis/site/v2/sports/basketball/nba/injuries", timeout=8)
-        if r.status_code == 200:
-            for g in r.json().get("injuries", []):
-                tu = g.get("displayName", "")
-                for i in g.get("injuries", []):
-                    sp = i.get("athlete", {})
-                    ad, tk, st = sp.get("displayName"), sp.get("team", {}).get("displayName") or tu, i.get("status", "")
-                    if ad and tk and st in ["Out", "Doubtful", "Questionable"]: sk.setdefault(tk, []).append(f"{ad} ({st})")
-    except Exception: pass
-    return sk
+    return {}
+    
 
 def havuz(bms):
     hv = {}
