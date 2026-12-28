@@ -38,17 +38,17 @@ def uzun_mesaj_gonder(chat_id, metin):
         time.sleep(0.5)
 
 def gercek_nba_verilerini_cek():
-    sonuc = {"maclar": [], "oyuncu_baremleri": [], "sakatliklar": []}
+    sonuc = {"mac_listesi": [], "oyuncu_baremleri": [], "sakatliklar": {}}
     odds_domain = "api." + "the-odds-api.com"
     odds_url = f"https://{odds_domain}/v4/sports/basketball_nba/odds"
     
-    # Sadece önümüzdeki 26 saat içindeki (o gecenin bülteni) maçları filtrele
+    # Önümüzdeki 28 saat içindeki (o gecenin tüm bülteni) maçları çek
     su_an = datetime.now(timezone.utc)
-    bitis = su_an + timedelta(hours=26)
+    bitis = su_an + timedelta(hours=28)
     
     params = {
         "apiKey": ODDS_API_KEY,
-        "regions": "us,eu",
+        "regions": "us",
         "markets": "totals",
         "oddsFormat": "decimal",
         "commenceTimeTo": bitis.strftime('%Y-%m-%dT%H:%M:%SZ')
@@ -56,11 +56,14 @@ def gercek_nba_verilerini_cek():
     try:
         r = requests.get(odds_url, params=params, timeout=12)
         if r.status_code == 200:
-            maclar = r.json() # Bültendeki TÜM maçlar
-            sonuc["maclar"] = maclar
+            maclar = r.json()
             oyuncu_listesi = []
             for m in maclar:
+                ev = m.get("home_team")
+                dep = m.get("away_team")
                 m_id = m.get("id")
+                sonuc["mac_listesi"].append(f"{ev} - {dep}")
+                
                 p_url = f"https://{odds_domain}/v4/sports/basketball_nba/events/{m_id}/odds"
                 p_params = {
                     "apiKey": ODDS_API_KEY,
@@ -71,9 +74,13 @@ def gercek_nba_verilerini_cek():
                 pr = requests.get(p_url, params=p_params, timeout=10)
                 if pr.status_code == 200:
                     veri = pr.json()
+                    # Sadece ilk büroyu alarak veri şişmesini önle (tüm maçlar sığsın)
                     if veri.get("bookmakers"):
-                        veri["bookmakers"] = veri["bookmakers"][:2]
-                    oyuncu_listesi.append(veri)
+                        veri["bookmakers"] = veri["bookmakers"][:1]
+                    oyuncu_listesi.append({
+                        "mac": f"{ev} - {dep}",
+                        "oranlar": veri.get("bookmakers", [])
+                    })
             sonuc["oyuncu_baremleri"] = oyuncu_listesi
         else:
             sonuc["hata_odds"] = f"API Kod: {r.status_code}"
@@ -91,9 +98,10 @@ def gercek_nba_verilerini_cek():
                 eksikler = [
                     f"{i.get('athlete', {}).get('displayName')} ({i.get('status')})"
                     for i in takim.get("injuries", [])
+                    if i.get('status') in ['Out', 'Doubtful', 'Questionable', 'Day-To-Day']
                 ]
                 if eksikler:
-                    sonuc["sakatliklar"].append(f"{t_adi} Eksikleri: {', '.join(eksikler)}")
+                    sonuc["sakatliklar"][t_adi] = eksikler
     except Exception:
         pass
 
@@ -104,45 +112,48 @@ def karsilama(message):
     metin = (
         "🏀 NBA Analiz Botu Aktif\n\n"
         "Komutlar:\n"
-        "• /analiz - O gecenin bültenindeki TÜM maçlar için eksiklere ve oyun tarzına göre Sayı, Ribaund ve Asist tercihleri sunar.\n"
+        "• /analiz - O gecenin bültenindeki TÜM maçlar için gerçek sakatlıklara ve oyun tarzına göre Sayı, Ribaund ve Asist tercihleri sunar.\n"
         "• /mac Takım1 - Takım2 - Tek bir maçın detaylı Sayı/Ribaund/Asist analizini yapar."
     )
     bot.reply_to(message, metin)
 
 @bot.message_handler(commands=['analiz'])
 def gunun_analizi(message):
-    bot.reply_to(message, "⏳ Bültendeki tüm maçlar, eksikler ve Sayı/Ribaund/Asist oranları taranıyor... Lütfen 20-30 saniye bekleyin.")
+    bot.reply_to(message, "⏳ Bültendeki tüm maçlar, güncel sakatlıklar ve Sayı/Ribaund/Asist baremleri taranıyor... Lütfen 20-30 saniye bekleyin.")
     canli_veri = gercek_nba_verilerini_cek()
-    if not canli_veri.get("maclar"):
+    if not canli_veri.get("mac_listesi"):
         hata_detay = canli_veri.get("hata_odds", "Bugün için maç bulunamadı veya bağlantı hatası")
         bot.reply_to(message, f"⚠️ Veri çekilemedi: {hata_detay}")
         return
 
-    mac_sayisi = len(canli_veri["maclar"])
+    mac_sayisi = len(canli_veri["mac_listesi"])
     istek = f"""
     Sen profesyonel bir NBA bahis analistisin. 
-    CANLI VERİLER: {canli_veri}
+    BÜLTEN MAÇLARI: {canli_veri['mac_listesi']}
+    GÜNCEL SAKATLIK LİSTESİ (TAKIM BAZLI): {canli_veri['sakatliklar']}
+    OYUNCU BAREMLERİ VE ORANLAR: {canli_veri['oyuncu_baremleri']}
 
-    KURALLAR:
-    1. Bültende yer alan {mac_sayisi} maçın TAMAMINI tek tek analiz et ve hiçbir maçı atlama.
-    2. ASLA eski hafızandan takım veya oyuncu uydurma. Sadece yukarıdaki `sakatliklar` ve `oyuncu_baremleri` listesindeki güncel takım-oyuncu eşleşmelerini kullan.
-    3. Sadece sayı bahisi verme! Takımların oyun tarzlarına (yüksek tempo, boyalı alan zafiyeti, rakibe izin verilen asist/ribaund oranları) ve sakat/eksik oyuncuların yarattığı boşluklara bakarak bülten genelinde SAYI, RİBAUND ve ASİST tercihlerini dengeli şekilde dağıt.
-    4. Hem 1.75-2.10 bandındaki ana baremleri hem alternatif baremleri serbestçe kullan.
-    5. Metni kesinlikle kalabalık yapma, yıldız (*) veya gereksiz süslemeler kullanma. Her maç için aşağıdaki sade şablonu uygula:
+    KESİN KURALLAR:
+    1. Bültendeki {mac_sayisi} maçın TAMAMINI sırayla analiz et. Hiçbir maçı atlama. (Eğer bir maçın oyuncu baremi henüz açılmamışsa o maç için 'Oyuncu baremleri henüz açılmadı' notu düşüp geç, asla oyuncu uydurma).
+    2. SAKATLIK UYDURMA YASAĞI: Bir takımdaki eksiklerden bahsederken SADECE yukarıdaki `GÜNCEL SAKATLIK LİSTESİ` içinde o takımın adının karşısında yazan oyuncuları kullan. Listede adı geçmeyen hiçbir oyuncuya 'sakat' veya 'yok' deme. Oyuncuların takımlarını asla karıştırma.
+    3. SAYI, RİBAUND VE ASİST DENGESİ: Sadece sayı bahisi verme! Takımların oyun tarzlarına (tempo, boyalı alan savunması, asist izin oranı) ve gerçek sakatlıkların açtığı dakikalara göre bülten genelinde SAYI, RİBAUND ve ASİST tercihlerini dengeli dağıt.
+    4. ORAN SEÇİMİ: Hem 1.75-2.10 bandındaki ana baremleri hem alternatif baremleri serbestçe kullan.
+    5. Gecenin Merdiven Adayı için yukarıdaki listede seçtiğin oyunculardan FARKLI, alternatif baremlerde tavan yapabilecek bir oyuncu seç.
+    6. Metni kesinlikle kalabalık yapma, yıldız (*) kullanma, aşağıdaki şablonun dışına çıkma:
 
     🔥 GECENİN TÜM NBA BÜLTENİ TERCİHLERİ ({mac_sayisi} MAÇ)
 
     1) [Ev Sahibi - Deplasman]
     🎯 [Oyuncu Adı] — [Barem + Sayı / Ribaund / Asist] (Yurt dışı: [Oran])
-    📌 Neden: [Hangi eksik oyuncu veya takım oyun tarzı bu Sayı/Ribaund/Asist tercihini doğuruyor? Maksimum 2 kısa cümle.]
+    📌 Neden: [Gerçek sakatlık veya takım oyun tarzı gerekçesi - maksimum 2 kısa cümle.]
 
-    (Bültendeki tüm maçları 2, 3, 4... şeklinde sırayla yaz)
+    (Tüm maçları 2, 3, 4... şeklinde sırayla yaz)
 
     ──────────────
 
     🪜 GECENİN MERDİVEN ADAYI
 
-    👤 [Oyuncu Adı] ([Maç])
+    👤 [Farklı Bir Oyuncu Adı] ([Maç])
     📈 Basamaklar: [1. Barem] / [2. Barem] / [3. Barem]
     📌 Neden: [Tavan yapma gerekçesi - maksimum 2 kısa cümle.]
     """
@@ -164,8 +175,10 @@ def ozel_mac_analizi(message):
     bot.reply_to(message, f"🔍 {mac_adi} maçı Sayı, Ribaund ve Asist yönünden analiz ediliyor...")
     canli_veri = gercek_nba_verilerini_cek()
     istek = f"""
-    Aşağıdaki CANLI NBA verilerini kullanarak '{mac_adi}' maçını analiz et. Eski hafızandan oyuncu/takım uydurma, yıldız (*) kullanma, sade ve kısa yaz:
-    CANLI VERİ: {canli_veri}
+    Aşağıdaki CANLI NBA verilerini kullanarak '{mac_adi}' maçını analiz et. 
+    KESİN KURAL: Sakatlıklardan bahsederken SADECE `sakatliklar` listesindeki o takıma ait isimleri kullan, listede olmayan oyuncu uydurma, yıldız (*) kullanma, sade ve kısa yaz:
+    GÜNCEL SAKATLIKLAR: {canli_veri['sakatliklar']}
+    OYUNCU BAREMLERİ: {canli_veri['oyuncu_baremleri']}
     
     🏀 {mac_adi}
     
