@@ -111,8 +111,8 @@ def cmd_value(m):
     if not v["maclar"]: return bot.reply_to(m, f"⚠️ {lig} verisi alınamadı.")
 p = f"{lig} istatistik ve takım temposu uzmanısın. MAÇLAR: {v['maclar']} | ANA: {v['ana']}. Takım oyun tarzlarına (tempo, boyalı alan savunması, asist izni, ribaund zaafı) ve rotasyon rollerine göre 3 FARKLI MAÇTAN en değerli (VALUE) 3 oyuncu tercihini seç. KESİN KURAL: Sayı, Ribaund, Asist çeşitliliği yapmak ZORUNDA DEĞİLSİN; o gün en değerli 3 fırsatın 3'ü de Ribaund veya 3'ü de Sayı ise hepsini aynı marketten ver! Asla 'player_points' gibi İngilizce etiket yazma, doğrudan '20.5 Sayı Üst (21+)' şeklinde Türkçe yaz. Barem tam sayı karşılığını 0.5 ekleyerek hesapla, yıldız (*) kullanma, maddeler arası 1 boş satır bırak.\n\nŞABLON:\n💎 {lig} VALUE (OYUN TARZI & EŞLEŞME) TERCİHLERİ\n\n1) [Maç]\n🔍 Etken: [Takım Oyun Tarzı / Eşleşme Avantajı]\n🎯 Value: [Oyuncu] — [Barem + Sayı/Ribaund/Asist Üst] ([Tam Sayı+]) (Oran: [Oran])\n📌 Analiz: [2 kısa cümle]\n\n(3 farklı maçı bu şablonla yaz)"
 
-    try: res = ai_sor(p); yanit_cache[k] = res; gonder(m.chat.id, res)
-    except Exception as e: bot.reply_to(m, f"⚠️ Hata: {e}")
+try: res = ai_sor(p); yanit_cache[k] = res; gonder(m.chat.id, res)
+except Exception as e: bot.reply_to(m, f"⚠️ Hata: {e}")
 
 
 @bot.message_handler(commands=['paylas', 'elpaylas'])
