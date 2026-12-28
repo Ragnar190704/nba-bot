@@ -18,7 +18,7 @@ def ana_sayfa():
     return "NBA Analiz Botu Aktif!"
 
 def gercek_nba_verilerini_cek():
-    sonuc = {"maclar_ve_oranlar": [], "oyuncu_baremleri": [], "sakatliklar": []}
+    sonuc = {"maclar": [], "oyuncu_baremleri": [], "sakatliklar": []}
     odds_domain = "api." + "the-odds-api.com"
     
     # 1. Günün gerçek maçlarını ve toplam sayı baremlerini çeker
@@ -33,9 +33,9 @@ def gercek_nba_verilerini_cek():
         r = requests.get(odds_url, params=params, timeout=10)
         if r.status_code == 200:
             maclar = r.json()[:6]
-            sonuc["maclar_ve_oranlar"] = maclar
+            sonuc["maclar"] = maclar
             
-            # 2. İlk 4 maç için hem ana (1.80-2.10) hem alternatif oyuncu baremlerini çeker
+            # 2. İlk 4 maç için gerçek oyuncu baremlerini çeker
             oyuncu_listesi = []
             for m in maclar[:4]:
                 m_id = m.get("id")
@@ -55,7 +55,7 @@ def gercek_nba_verilerini_cek():
     except Exception as e:
         sonuc["hata_odds"] = str(e)
 
-    # 3. ESPN üzerinden güncel NBA sakatlık raporunu eksiksiz çeker
+    # 3. ESPN üzerinden güncel NBA sakatlık raporunu takım bazlı çeker
     try:
         espn_domain = "site.api." + "espn.com"
         inj_url = f"https://{espn_domain}/apis/site/v2/sports/basketball/nba/injuries"
@@ -69,7 +69,7 @@ def gercek_nba_verilerini_cek():
                     for i in takim.get("injuries", [])
                 ]
                 if eksikler:
-                    sonuc["sakatliklar"].append(f"{t_adi}: {', '.join(eksikler)}")
+                    sonuc["sakatliklar"].append(f"{t_adi} Eksikleri: {', '.join(eksikler)}")
     except Exception:
         pass
 
@@ -78,53 +78,57 @@ def gercek_nba_verilerini_cek():
 @bot.message_handler(commands=['start', 'yardim'])
 def karsilama(message):
     metin = (
-        "🏀 **NBA Rol Kayması & Merdiven (Ladder) Analiz Botu Aktif!**\n\n"
+        "🏀 NBA Analiz Botu Aktif\n\n"
         "Komutlar:\n"
-        "• `/analiz` - Bu gecenin maçlarındaki sakatlıkları (iki takım için de) ve oyun tarzlarını tarayıp **en mantıklı sayı/ribaund/asist tercihlerini + günün merdiven adayını** yurt dışı oranlarıyla verir.\n"
-        "• `/mac Takım1 - Takım2` - Seçtiğin tek bir maçtaki iki takımın eksiklerini, rol kaymalarını ve o maçın merdiven oyuncusunu analiz eder."
+        "• /analiz - Gecenin en mantıklı 3 oyuncu tercihini ve 1 merdiven adayını sade şekilde listeler.\n"
+        "• /mac Takım1 - Takım2 - Tek bir maçın analizini yapar."
     )
-    bot.reply_to(message, metin, parse_mode="Markdown")
+    bot.reply_to(message, metin)
 
 @bot.message_handler(commands=['analiz'])
 def gunun_analizi(message):
-    bot.reply_to(message, "⏳ İki taraflı kadro eksikleri, rol kaymaları, takım oyun tarzları ve merdiven adayları taranıyor... Lütfen 15-20 saniye bekleyin.")
+    bot.reply_to(message, "⏳ Kadrolar, eksikler ve oranlar taranıyor... Lütfen 15 saniye bekleyin.")
     
     canli_veri = gercek_nba_verilerini_cek()
     
-    if not canli_veri.get("maclar_ve_oranlar"):
+    if not canli_veri.get("maclar"):
         hata_detay = canli_veri.get("hata_odds", "Bağlantı hatası")
         bot.reply_to(message, f"⚠️ Veri çekilemedi: {hata_detay}")
         return
 
     istek = f"""
-    Sen üst düzey bir NBA taktik ve oyuncu bahisleri (Player Props) analistisin. 
-    SADECE aşağıdaki CANLI verilere dayanarak analiz yap; listede olmayan hiçbir maçı veya oyuncuyu uydurma.
+    Sen profesyonel bir NBA bahis analistisin. 
 
     CANLI VERİLER:
     {canli_veri}
 
-    ANALİZ MANTIĞI VE KURALLAR:
-    1. **Oran Kısıtlaması Yok:** Hem 1.80 - 2.15 bandındaki ana baremleri hem de alternatif baremleri serbestçe değerlendir. Yurt dışındaki gerçek baremi ve gerçek oranı net olarak yaz ki kullanıcı İddaa'daki oranla kıyaslayabilsin.
-    2. **Çift Taraflı Eksik Etkisi:** Bir takımda önemli bir oyuncu eksikse (örneğin X takımında yıldız forvet veya pivot yoksa), sadece o takımda top kullanımı/ribaundu artacak oyuncuyu değil; **RAKİP TAKIMDA** da savunma eşleşmesi rahatlayacak veya boyalı alanda üstünlük kuracak oyuncuyu mutlaka değerlendir.
-    3. **Takım Oyun Tarzı Eşleşmesi:** Takımların temposu (Pace), üçlük hacmi (uzun ribaundlar), boyalı alan savunma zaafı ve top paylaşım düzenine göre **Sayı, Ribaund ve Asist** fırsatlarını ayıkla.
-    4. **Ana Öneriler (3 Adet):** Gecenin en net **Sayı, Ribaund ve Asist** tercihlerini (hem eksik olan takımdan hem rakiplerden karmalayarak) seç.
-    5. **Günün Merdiven (Ladder) Adayı (1 Adet):** Eksiklerin yarattığı boşluk ve oyun temposu nedeniyle tavan yapma potansiyeli en yüksek tek oyuncuyu seç ve **3 basamaklı merdiven baremi** (Örn: 18+ / 20+ / 22+ Sayı veya 8+ / 10+ / 12+ Ribaund) öner.
+    KESİN KURALLAR:
+    1. ASLA eski hafızandan takım veya oyuncu uydurma (Örn: Kawhi Leonard Clippers oyuncusudur, Raptors değil!). Sadece yukarıdaki `sakatliklar` ve `oyuncu_baremleri` listesindeki güncel takım-oyuncu eşleşmelerini kullan.
+    2. Hem 1.80-2.10 bandındaki ana baremleri hem alternatif baremleri serbestçe kullan.
+    3. Bir takımdaki eksik oyuncunun hem kendi takımına hem de RAKİP takıma etkisine + takım oyun temposuna bakarak Sayı, Ribaund ve Asist tercihleri seç.
+    4. Metni kesinlikle kalabalık yapma, yıldız (*) veya gereksiz parantez kullanma. Aşağıdaki sade şablonun dışına çıkma:
 
-    YANIT FORMATI (Net, akıcı ve Türkçe):
-    
-    🔥 **GECENİN EN MANTIKLI OYUNCU TERCİHLERİ**
-    
-    1️⃣ **Maç:** [Ev Sahibi - Deplasman]
-    👤 **Tercih:** [Oyuncu Adı — Sayı / Ribaund / Asist Seçeneği]
-    📉 **Yurt Dışı Barem & Oran:** [Verideki gerçek yurt dışı baremi ve oranı — Örn: 1.88]
-    🧠 **Oyun Tarzı & Eksik Analizi:** [Hangi eksiğin dakikası/rolü kayıyor veya rakip takımda hangi eşleşme avantajı doğuyor? 2-3 net cümle]
+    🔥 GECENİN EN MANTIKLI 3 OYUNCU TERCİHİ
 
-    *(2️⃣ ve 3️⃣. tercihleri de aynı formatta yaz)*
+    1) [Ev Sahibi - Deplasman]
+    🎯 [Oyuncu Adı] — [Barem + Sayı/Ribaund/Asist] (Yurt dışı: [Oran])
+    📌 Neden: [Hangi eksik veya oyun tarzı bu tercihi doğuruyor? Maksimum 2 kısa ve net cümle.]
 
-    🪜 **GECENİN MERDİVEN (LADDER) ADAYI**
-    👤 **Oyuncu & Maç:** [Oyuncu Adı — Maç]
-    📈 **Merdiven Basamakları:** [Düşük Barem / Orta Barem / Yüksek Tavan Barem ve yurt dışı oranları]
-    💡 **Neden Merdiven Alınmalı?:** [Dakika artışı, eksikler ve takım oyun tarzı üzerinden tavan yapma gerekçesi]
+    2) [Ev Sahibi - Deplasman]
+    🎯 [Oyuncu Adı] — [Barem + Sayı/Ribaund/Asist] (Yurt dışı: [Oran])
+    📌 Neden: [Maksimum 2 kısa ve net cümle.]
+
+    3) [Ev Sahibi - Deplasman]
+    🎯 [Oyuncu Adı] — [Barem + Sayı/Ribaund/Asist] (Yurt dışı: [Oran])
+    📌 Neden: [Maksimum 2 kısa ve net cümle.]
+
+    ──────────────
+
+    🪜 GECENİN MERDİVEN ADAYI
+
+    👤 [Oyuncu Adı] ([Maç])
+    📈 Basamaklar: [1. Barem] / [2. Barem] / [3. Barem]
+    📌 Neden: [Tavan yapma gerekçesi - maksimum 2 kısa cümle.]
     """
     try:
         cevap = ai_client.models.generate_content(
@@ -139,17 +143,24 @@ def gunun_analizi(message):
 def ozel_mac_analizi(message):
     mac_adi = message.text.replace('/mac', '').strip()
     if not mac_adi:
-        bot.reply_to(message, "Lütfen komutun yanına maç adını yazın. Örnek:\n`/mac Boston - Cleveland`", parse_mode="Markdown")
+        bot.reply_to(message, "Örnek kullanım: /mac Boston - Cleveland")
         return
-    bot.reply_to(message, f"🔍 **{mac_adi}** maçı için iki takımın eksikleri, oyun tarzları ve merdiven adayı analiz ediliyor...", parse_mode="Markdown")
+    bot.reply_to(message, f"🔍 {mac_adi} maçı analiz ediliyor...")
     canli_veri = gercek_nba_verilerini_cek()
     istek = f"""
-    Aşağıdaki CANLI NBA verilerini kullanarak '{mac_adi}' maçını iki takımın eksikleri ve oyun tarzları açısından analiz et. Veride olmayan hiçbir bilgi uydurma!
+    Aşağıdaki CANLI NBA verilerini kullanarak '{mac_adi}' maçını analiz et. Eski hafızandan oyuncu/takım uydurma, yıldız (*) kullanma, sade ve kısa yaz:
     CANLI VERİ: {canli_veri}
     
-    1. **Ev Sahibi Tarafından En Mantıklı Tercih (Sayı/Ribaund/Asist):** (Eksikler ve rakibin savunma tarzına göre + yurt dışı barem ve oranı)
-    2. **Deplasman Tarafından En Mantıklı Tercih (Sayı/Ribaund/Asist):** (Rakibin eksiklerinden doğan eşleşme avantajına göre + yurt dışı barem ve oranı)
-    3. **Bu Maçın Merdiven (Ladder) Oyuncusu:** (3 basamaklı barem, yurt dışı oranları ve tavan yapma gerekçesi)
+    🏀 {mac_adi}
+    
+    1) Ev Sahibi Tercihi: [Oyuncu — Barem (Yurt dışı oranı)]
+    📌 Neden: [1-2 kısa cümle]
+
+    2) Deplasman Tercihi: [Oyuncu — Barem (Yurt dışı oranı)]
+    📌 Neden: [1-2 kısa cümle]
+
+    🪜 Maçın Merdiven Adayı: [Oyuncu — 3 Basamak]
+    📌 Neden: [1-2 kısa cümle]
     """
     try:
         cevap = ai_client.models.generate_content(
