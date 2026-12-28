@@ -21,8 +21,8 @@ def gercek_nba_verilerini_cek():
     sonuc = {"maclar_ve_oranlar": [], "sakatliklar": []}
     
     # 1. The Odds API'den o gecenin gerçek NBA maçlarını ve alt/üst oranlarını çeker
-    odds_host = "https://the-odds-api.com"
-    odds_url = f"https://{odds_host}/v4/sports/basketball_nba/odds"
+    odds_domain = "api." + "the-odds-api.com"
+    odds_url = f"https://{odds_domain}/v4/sports/basketball_nba/odds"
     params = {
         "apiKey": ODDS_API_KEY,
         "regions": "us,eu",
@@ -39,7 +39,7 @@ def gercek_nba_verilerini_cek():
             oyuncu_listesi = []
             for m in maclar[:3]:
                 m_id = m.get("id")
-                p_url = f"https://{odds_host}/v4/sports/basketball_nba/events/{m_id}/odds"
+                p_url = f"https://{odds_domain}/v4/sports/basketball_nba/events/{m_id}/odds"
                 p_params = {
                     "apiKey": ODDS_API_KEY,
                     "regions": "us",
@@ -57,8 +57,8 @@ def gercek_nba_verilerini_cek():
 
     # 2. ESPN üzerinden güncel NBA sakatlık raporunu çeker
     try:
-        espn_host = "https://espn.com"
-        inj_url = f"https://{espn_host}/apis/site/v2/sports/basketball/nba/injuries"
+        espn_domain = "site.api." + "espn.com"
+        inj_url = f"https://{espn_domain}/apis/site/v2/sports/basketball/nba/injuries"
         ir = requests.get(inj_url, timeout=8)
         if ir.status_code == 200:
             data = ir.json()
