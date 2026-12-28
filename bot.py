@@ -184,6 +184,48 @@ def cmd_tam(m):
         yanit_cache[k] = res
         gonder(m.chat.id, res)
     except Exception as e: bot.reply_to(m, f"⚠️ Hata: {e}")
+@bot.message_handler(commands=['value', 'elvalue'])
+def cmd_value(m):
+    el = m.text.startswith('/elvalue')
+    if not yetkili(m) or spam(m.chat.id, "val"): return
+    lig = "EUROLEAGUE" if el else "NBA"
+    spor = "basketball_euroleague" if el else "basketball_nba"
+    bot.reply_to(m, f"💎 {lig} takım oyun tarzları ve eksik boşluklarına göre Value bahisler taranıyor...")
+    veri_cache.pop(spor, None)
+    v = veri_cek(spor, 72 if el else 36)
+    if not v["maclar"]: return bot.reply_to(m, f"⚠️ {lig} verisi alınamadı.")
+    p = f"""Sen {lig} istatistik, takım temposu ve 'Usage Rate (Top Kullanım Oranı)' uzmanısın.
+    MAÇLAR: {v['maclar']}
+    GÜNCEL SAKATLIK LİSTESİ: {v['sakat']}
+    ANA OYUNCU BAREMLERİ: {v['ana']}
+
+    GÖREV (TAKIM OYUN TARZI + EKSİK BOŞLUĞU VALUE ANALİZİ):
+    1. Her maçta iki kriteri birlikte değerlendir:
+       a) TAKIM OYUN TARZI: Hızlı tempo oynayan, boyalı alan savunması yumuşak olan, dış şutörlere veya asistlere ligde en çok izin veren takımların yarattığı eşleşme avantajları.
+       b) EKSİK BOŞLUĞU: `GÜNCEL SAKATLIK LİSTESİ` içinde o gün oynayacak takımlarda 'Out' veya 'Doubtful' olan oyuncuların bıraktığı Sayı, Ribaund veya Asist yükünü devralacak takım arkadaşları.
+    2. Bahis bürosunun baremi henüz düşük bıraktığı en değerli (VALUE) 3 farklı maçtan 3 oyuncu tercihini seç.
+    3. KESİN KURAL: Sakatlık listesinde adı olmayan hiçbir oyuncuya sakat deme! Baremi asla yuvarlama (5.5 ise '5.5 Ribaund Üst / 6+ Ribaund' yaz). Yıldız (*) kullanma, maddeler arası 1 boş satır bırak.
+
+    ŞABLON:
+    💎 {lig} GECENİN VALUE (OYUN TARZI & EKSİK) TERCİHLERİ
+
+    1) [1. Farklı Maç]
+    🔍 Etken: [Takım Oyun Tarzı ve/veya Gerçek Eksik Oyuncu]
+    🎯 Value Tercih: [Oyuncu Adı] — [Ana Barem Üst] ([Tam Sayı+]) (Oran: [Oran])
+    📌 Analiz: [Oyun tarzı ve eksik boşluğunun bu oyuncunun sayı/ribaund/asistini nasıl yukarı çekeceğini 2 kısa cümleyle yaz.]
+
+    2) [2. Farklı Maç]
+    🔍 Etken: [Takım Oyun Tarzı ve/veya Gerçek Eksik Oyuncu]
+    🎯 Value Tercih: [Oyuncu Adı] — [Ana Barem Üst] ([Tam Sayı+]) (Oran: [Oran])
+    📌 Analiz: [2 kısa cümle]
+
+    3) [3. Farklı Maç]
+    🔍 Etken: [Takım Oyun Tarzı ve/veya Gerçek Eksik Oyuncu]
+    🎯 Value Tercih: [Oyuncu Adı] — [Ana Barem Üst] ([Tam Sayı+]) (Oran: [Oran])
+    📌 Analiz: [2 kısa cümle]"""
+    try: gonder(m.chat.id, ai_sor(p))
+    except Exception as e: bot.reply_to(m, f"⚠️ Hata: {e}")
+
 
 @bot.message_handler(commands=['paylas', 'elpaylas'])
 def cmd_paylas(m):
@@ -248,7 +290,7 @@ def zamanlayici():
         try:
             tr = datetime.now(timezone.utc) + timedelta(hours=3)
             g = tr.strftime("%Y-%m-%d")
-            if YETKILI_ID != 0 and tr.hour == 0 and tr.minute == 30 and ng != g:
+            if YETKILI_ID != 0 and tr.hour == 23 and tr.minute == 0 and ng != g:
                 ng = g
                 veri_cache.clear()
                 v = veri_cek("basketball_nba", 36)
