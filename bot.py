@@ -56,7 +56,7 @@ def gunun_analizi(message):
     """
     try:
         cevap = ai_client.models.generate_content(
-            model="gemini-2.5-flash",
+            model="gemini-3.5-flash-lite",
             contents=istek,
         )
         bot.send_message(message.chat.id, cevap.text)
@@ -78,7 +78,7 @@ def ozel_mac_analizi(message):
     """
     try:
         cevap = ai_client.models.generate_content(
-            model="gemini-2.5-flash",
+            model="gemini-3.5-flash-lite",
             contents=istek,
         )
         bot.send_message(message.chat.id, cevap.text)
@@ -92,3 +92,4 @@ if __name__ == "__main__":
     threading.Thread(target=botu_baslat, daemon=True).start()
     port = int(os.environ.get("PORT", 10000))
     app.run(host="0.0.0.0", port=port)
+    
