@@ -18,15 +18,15 @@ def ana_sayfa():
     return "NBA Analiz Botu Aktif!"
 
 def gercek_nba_verilerini_cek():
-    sonuc = {"maclar_ve_oranlar": [], "sakatliklar": []}
-    
-    # 1. The Odds API'den o gecenin gerçek NBA maçlarını ve alt/üst oranlarını çeker
+    sonuc = {"maclar_ve_oranlar": [], "oyuncu_baremleri": [], "sakatliklar": []}
     odds_domain = "api." + "the-odds-api.com"
+    
+    # 1. Günün gerçek maçlarını ve toplam sayı baremlerini çeker
     odds_url = f"https://{odds_domain}/v4/sports/basketball_nba/odds"
     params = {
         "apiKey": ODDS_API_KEY,
         "regions": "us,eu",
-        "markets": "h2h,totals",
+        "markets": "totals",
         "oddsFormat": "decimal"
     }
     try:
@@ -35,27 +35,27 @@ def gercek_nba_verilerini_cek():
             maclar = r.json()[:6]
             sonuc["maclar_ve_oranlar"] = maclar
             
-            # İlk 3 maç için gerçek oyuncu baremlerini (sayı, ribaund, asist) çeker
+            # 2. İlk 4 maç için hem ana (1.80-2.10) hem alternatif oyuncu baremlerini çeker
             oyuncu_listesi = []
-            for m in maclar[:3]:
+            for m in maclar[:4]:
                 m_id = m.get("id")
                 p_url = f"https://{odds_domain}/v4/sports/basketball_nba/events/{m_id}/odds"
                 p_params = {
                     "apiKey": ODDS_API_KEY,
                     "regions": "us",
-                    "markets": "player_points,player_rebounds,player_assists",
+                    "markets": "player_points,player_rebounds,player_assists,player_points_alternate,player_rebounds_alternate,player_assists_alternate",
                     "oddsFormat": "decimal"
                 }
-                pr = requests.get(p_url, params=p_params, timeout=8)
+                pr = requests.get(p_url, params=p_params, timeout=10)
                 if pr.status_code == 200:
                     oyuncu_listesi.append(pr.json())
             sonuc["oyuncu_baremleri"] = oyuncu_listesi
         else:
-            sonuc["hata_odds"] = f"API Kod: {r.status_code} - {r.text}"
+            sonuc["hata_odds"] = f"API Kod: {r.status_code}"
     except Exception as e:
         sonuc["hata_odds"] = str(e)
 
-    # 2. ESPN üzerinden güncel NBA sakatlık raporunu çeker
+    # 3. ESPN üzerinden güncel NBA sakatlık raporunu eksiksiz çeker
     try:
         espn_domain = "site.api." + "espn.com"
         inj_url = f"https://{espn_domain}/apis/site/v2/sports/basketball/nba/injuries"
@@ -66,7 +66,7 @@ def gercek_nba_verilerini_cek():
                 t_adi = takim.get("displayName", "")
                 eksikler = [
                     f"{i.get('athlete', {}).get('displayName')} ({i.get('status')})"
-                    for i in takim.get("injuries", [])[:4]
+                    for i in takim.get("injuries", [])
                 ]
                 if eksikler:
                     sonuc["sakatliklar"].append(f"{t_adi}: {', '.join(eksikler)}")
@@ -78,39 +78,53 @@ def gercek_nba_verilerini_cek():
 @bot.message_handler(commands=['start', 'yardim'])
 def karsilama(message):
     metin = (
-        "🏀 **NBA Yapay Zeka & Oran Analiz Botu Aktif!**\n\n"
+        "🏀 **NBA Rol Kayması & Merdiven (Ladder) Analiz Botu Aktif!**\n\n"
         "Komutlar:\n"
-        "• `/analiz` - Bu gecenin **gerçek NBA bültenini**, yurt dışı oyuncu baremlerini ve anlık sakatlık raporunu çekip en mantıklı 3 bahsi önerir.\n"
-        "• `/mac Takım1 - Takım2` - Belirttiğin maçın gerçek oran ve sakatlık analizini yapar."
+        "• `/analiz` - Bu gecenin maçlarındaki sakatlıkları (iki takım için de) ve oyun tarzlarını tarayıp **en mantıklı sayı/ribaund/asist tercihlerini + günün merdiven adayını** yurt dışı oranlarıyla verir.\n"
+        "• `/mac Takım1 - Takım2` - Seçtiğin tek bir maçtaki iki takımın eksiklerini, rol kaymalarını ve o maçın merdiven oyuncusunu analiz eder."
     )
     bot.reply_to(message, metin, parse_mode="Markdown")
 
 @bot.message_handler(commands=['analiz'])
 def gunun_analizi(message):
-    bot.reply_to(message, "⏳ Bu gecenin gerçek NBA maçları, yurt dışı oyuncu baremleri ve güncel sakatlık raporu çekiliyor... Lütfen 15 saniye bekleyin.")
+    bot.reply_to(message, "⏳ İki taraflı kadro eksikleri, rol kaymaları, takım oyun tarzları ve merdiven adayları taranıyor... Lütfen 15-20 saniye bekleyin.")
     
     canli_veri = gercek_nba_verilerini_cek()
     
     if not canli_veri.get("maclar_ve_oranlar"):
-        hata_detay = canli_veri.get("hata_odds", "Bilinmeyen bağlantı hatası")
-        bot.reply_to(message, f"⚠️ Yurt dışı oran verisi çekilemedi.\nDetay: {hata_detay}")
+        hata_detay = canli_veri.get("hata_odds", "Bağlantı hatası")
+        bot.reply_to(message, f"⚠️ Veri çekilemedi: {hata_detay}")
         return
 
     istek = f"""
-    Sen profesyonel bir NBA bahis analistisin. SADECE aşağıda sana verdiğim CANLI ve GERÇEK verilere dayanarak analiz yap. Listede olmayan hiçbir maçı, oyuncuyu veya eski kadroyu kesinlikle uydurma!
+    Sen üst düzey bir NBA taktik ve oyuncu bahisleri (Player Props) analistisin. 
+    SADECE aşağıdaki CANLI verilere dayanarak analiz yap; listede olmayan hiçbir maçı veya oyuncuyu uydurma.
 
     CANLI VERİLER:
     {canli_veri}
 
-    Görevin:
-    1. Yukarıdaki `maclar_ve_oranlar` ve `oyuncu_baremleri` listesindeki GERÇEK maçları ve GERÇEK baremleri incele.
-    2. `sakatliklar` listesindeki eksik oyuncuların takımlara etkisini ve maç temposunu değerlendir.
-    3. Ağırlıklı olarak **Oyuncu Bahisleri (Sayı, Ribaund, Asist)** ve yanına **Maç Alt/Üst** olmak üzere en mantıklı 3 bahis önerisini seç.
-    4. Her öneriyi şu formatta net ve Türkçe yaz:
-       🏀 Maç: [Gerçek Ev Sahibi - Gerçek Deplasman]
-       🎯 Öneri: [Oyuncu Adı + Gerçek Barem Üst/Alt veya Maç Alt/Üst]
-       📉 Yurt Dışı Oran & Barem: [Verideki gerçek yurt dışı oranı ve İddaa kıyaslama notu]
-       💡 Gerekçe: [Canlı sakatlık raporundaki eksiklerin etkisi ve oyun temposu - max 2 cümle]
+    ANALİZ MANTIĞI VE KURALLAR:
+    1. **Oran Kısıtlaması Yok:** Hem 1.80 - 2.15 bandındaki ana baremleri hem de alternatif baremleri serbestçe değerlendir. Yurt dışındaki gerçek baremi ve gerçek oranı net olarak yaz ki kullanıcı İddaa'daki oranla kıyaslayabilsin.
+    2. **Çift Taraflı Eksik Etkisi:** Bir takımda önemli bir oyuncu eksikse (örneğin X takımında yıldız forvet veya pivot yoksa), sadece o takımda top kullanımı/ribaundu artacak oyuncuyu değil; **RAKİP TAKIMDA** da savunma eşleşmesi rahatlayacak veya boyalı alanda üstünlük kuracak oyuncuyu mutlaka değerlendir.
+    3. **Takım Oyun Tarzı Eşleşmesi:** Takımların temposu (Pace), üçlük hacmi (uzun ribaundlar), boyalı alan savunma zaafı ve top paylaşım düzenine göre **Sayı, Ribaund ve Asist** fırsatlarını ayıkla.
+    4. **Ana Öneriler (3 Adet):** Gecenin en net **Sayı, Ribaund ve Asist** tercihlerini (hem eksik olan takımdan hem rakiplerden karmalayarak) seç.
+    5. **Günün Merdiven (Ladder) Adayı (1 Adet):** Eksiklerin yarattığı boşluk ve oyun temposu nedeniyle tavan yapma potansiyeli en yüksek tek oyuncuyu seç ve **3 basamaklı merdiven baremi** (Örn: 18+ / 20+ / 22+ Sayı veya 8+ / 10+ / 12+ Ribaund) öner.
+
+    YANIT FORMATI (Net, akıcı ve Türkçe):
+    
+    🔥 **GECENİN EN MANTIKLI OYUNCU TERCİHLERİ**
+    
+    1️⃣ **Maç:** [Ev Sahibi - Deplasman]
+    👤 **Tercih:** [Oyuncu Adı — Sayı / Ribaund / Asist Seçeneği]
+    📉 **Yurt Dışı Barem & Oran:** [Verideki gerçek yurt dışı baremi ve oranı — Örn: 1.88]
+    🧠 **Oyun Tarzı & Eksik Analizi:** [Hangi eksiğin dakikası/rolü kayıyor veya rakip takımda hangi eşleşme avantajı doğuyor? 2-3 net cümle]
+
+    *(2️⃣ ve 3️⃣. tercihleri de aynı formatta yaz)*
+
+    🪜 **GECENİN MERDİVEN (LADDER) ADAYI**
+    👤 **Oyuncu & Maç:** [Oyuncu Adı — Maç]
+    📈 **Merdiven Basamakları:** [Düşük Barem / Orta Barem / Yüksek Tavan Barem ve yurt dışı oranları]
+    💡 **Neden Merdiven Alınmalı?:** [Dakika artışı, eksikler ve takım oyun tarzı üzerinden tavan yapma gerekçesi]
     """
     try:
         cevap = ai_client.models.generate_content(
@@ -125,17 +139,17 @@ def gunun_analizi(message):
 def ozel_mac_analizi(message):
     mac_adi = message.text.replace('/mac', '').strip()
     if not mac_adi:
-        bot.reply_to(message, "Lütfen komutun yanına maç adını yazın. Örnek:\n`/mac Lakers - Celtics`", parse_mode="Markdown")
+        bot.reply_to(message, "Lütfen komutun yanına maç adını yazın. Örnek:\n`/mac Boston - Cleveland`", parse_mode="Markdown")
         return
-    bot.reply_to(message, f"🔍 **{mac_adi}** için canlı oranlar ve sakatlık raporu çekiliyor...", parse_mode="Markdown")
+    bot.reply_to(message, f"🔍 **{mac_adi}** maçı için iki takımın eksikleri, oyun tarzları ve merdiven adayı analiz ediliyor...", parse_mode="Markdown")
     canli_veri = gercek_nba_verilerini_cek()
     istek = f"""
-    Aşağıdaki CANLI NBA verilerini kullanarak '{mac_adi}' maçını analiz et. Veride olmayan hiçbir bilgi uydurma!
+    Aşağıdaki CANLI NBA verilerini kullanarak '{mac_adi}' maçını iki takımın eksikleri ve oyun tarzları açısından analiz et. Veride olmayan hiçbir bilgi uydurma!
     CANLI VERİ: {canli_veri}
     
-    Bu maçtaki gerçek yurt dışı oranlarına ve canlı sakatlık listesine göre:
-    - En mantıklı 2 **Oyuncu Bahsi**
-    - En mantıklı 1 **Maç Alt/Üst** tahminini gerekçeleriyle Türkçe yaz.
+    1. **Ev Sahibi Tarafından En Mantıklı Tercih (Sayı/Ribaund/Asist):** (Eksikler ve rakibin savunma tarzına göre + yurt dışı barem ve oranı)
+    2. **Deplasman Tarafından En Mantıklı Tercih (Sayı/Ribaund/Asist):** (Rakibin eksiklerinden doğan eşleşme avantajına göre + yurt dışı barem ve oranı)
+    3. **Bu Maçın Merdiven (Ladder) Oyuncusu:** (3 basamaklı barem, yurt dışı oranları ve tavan yapma gerekçesi)
     """
     try:
         cevap = ai_client.models.generate_content(
