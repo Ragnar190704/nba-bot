@@ -119,14 +119,14 @@ GÜNCEL SAKATLIKLAR: {veri['sakat']}
 TÜM BÜROLAR ANA OYUNCU HAVUZU: {veri['ana']}
 ALTERNATİF OYUNCU HAVUZU: {veri['alt']}
 
-KESİN KURALLAR:
-1. ROL OYUNCUSU & GİZLİ FIRSAT ÖNCELİĞİ: Sürekli sadece 1. opsiyon süper yıldızları (Tatum, Jokic, Booker vb.) seçme! Havuzdaki diğer tüm oyuncuları (yan parçalar, 6. adamlar, uzunlar, gardlar) tara. Sakatlıklar veya takım oyun tarzı nedeniyle dakikası, ribaundu veya asisti artacak değer barındıran rol oyuncularına da mutlaka yer ver.
-2. SADECE OYUNCU BAHİSİ: Asla maç sonucu, handikap veya takım toplam sayı verme! Sadece Oyuncu Sayı, Ribaund ve Asist bahisi ver.
-3. BAREM KİLİDİ: İlk 2 bölümde SADECE `ANA OYUNCU HAVUZU` listesindeki sayıları kullan, asla 1 sayı yukarı yuvarlama (5.5 ise 5.5 Asist Üst / 6+ Asist yaz).
-4. 'EN NET 3 KİLİT TERCİH' mutlaka 3 FARKLI MAÇTAN seçilsin (1 Sayı, 1 Ribaund, 1 Asist).
-5. MERDİVEN ADAYI: Yukarıda seçtiğin oyunculardan TAMAMEN FARKLI, `ALTERNATİF OYUNCU HAVUZU` listesinde en az 3 kademesi açık olan bir oyuncu seç ve İddaa formatında (15+ / 18+ / 21+ gibi) yaz.
-6. SIFIR UYDURMA YASAĞI: Sakatlıktan bahsederken SADECE `GÜNCEL SAKATLIKLAR` listesinde o takımın karşısında yazan isimleri kullan, listede yoksa sakatlıktan bahsetme. Maddeler arası 1 boş satır bırak, yıldız (*) kullanma.
-
+    KESİN KURALLAR:
+    1. YILDIZ + ROL OYUNCUSU DENGESİ (DEĞER ODAĞI): Ne sadece süper yıldızları seç ne de yıldızları tamamen dışla! Her maçta oyuncunun isminin büyüklüğüne göre değil, TAKIM OYUN TARZINA (tempo, boyalı alan zaafı, üçlük savunması) ve GÜNCEL EKSİKLERE göre baremi en değerli ve gelme ihtimali en mantıklı olan oyuncuyu seç. Bülten genelinde hem yıldız isimler hem de eksiklerden faydalanan rol oyuncuları dengeli şekilde yer alsın.
+    2. SADECE OYUNCU BAHİSİ: Asla maç sonucu, handikap veya takım toplam sayı verme! Sadece Oyuncu Sayı, Ribaund ve Asist bahisi ver.
+    3. BAREM KİLİDİ: İlk 2 bölümde SADECE `ANA HAVUZ` listesindeki sayıları kullan, asla 1 sayı yukarı yuvarlama (5.5 ise 5.5 Asist Üst / 6+ Asist yaz).
+    4. 'EN NET 3 KİLİT TERCİH' mutlaka 3 FARKLI MAÇTAN seçilsin (1 Sayı, 1 Ribaund, 1 Asist).
+    5. MERDİVEN ADAYI: Yukarıda seçtiğin oyunculardan FARKLI, `ALT HAVUZ` listesinde en az 3 kademesi açık olan ve maç eşleşmesine göre tavan yapmaya en uygun oyuncuyu seç; İddaa formatında (15+ / 18+ / 21+ gibi) yaz.
+    6. SIFIR UYDURMA YASAĞI: Sakatlıktan bahsederken SADECE `SAKATLAR` listesinde o takımın karşısında yazan isimleri kullan, listede yoksa sakatlıktan bahsetme. Maddeler arası 1 boş satır bırak, yıldız (*) kullanma.
+    
 ŞABLON:
 🔒 {lig} EN NET 3 KİLİT TERCİH
 
