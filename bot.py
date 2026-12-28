@@ -48,73 +48,53 @@ def ai_sor(prompt):
 def sakatlik_cek():
     sk = {}
     try:
-        dom = "site.api." + "espn.com"
-        r = requests.get(f"https://{dom}/apis/site/v2/sports/basketball/nba/injuries", timeout=8)
+        ed = "site.api." + "espn.com"
+        r = requests.get(f"https://{ed}/apis/site/v2/sports/basketball/nba/injuries", timeout=8)
         if r.status_code == 200:
             for g in r.json().get("injuries", []):
                 t_ust = g.get("displayName", "")
                 for i in g.get("injuries", []):
                     sp = i.get("athlete", {})
-                    ad = sp.get("displayName")
-                    tk = sp.get("team", {}).get("displayName") or t_ust
-                    st = i.get("status", "")
-                    if ad and tk and st in ["Out", "Doubtful", "Questionable"]:
-                        sk.setdefault(tk, []).append(f"{ad} ({st})")
+                    ad, tk, st = sp.get("displayName"), sp.get("team", {}).get("displayName") or t_ust, i.get("status", "")
+                    if ad and tk and st in ["Out", "Doubtful", "Questionable"]: sk.setdefault(tk, []).append(f"{ad} ({st})")
     except Exception: pass
     return sk
 
-def havuz_birlestir(bookmakers):
-    havuz = {}
-    for b in bookmakers:
+def havuz_birlestir(bms):
+    hv = {}
+    for b in bms:
         for mk in b.get("markets", []):
-            m_key = mk.get("key")
             for out in mk.get("outcomes", []):
-                if out.get("name") == "Over":
-                    oyuncu = out.get("description")
-                    barem = out.get("point")
-                    oran = out.get("price")
-                    if oyuncu and barem is not None:
-                        havuz.setdefault(oyuncu, []).append(f"{m_key}:{barem}({oran})")
-    return havuz
+                if out.get("name") == "Over" and out.get("description") and out.get("point") is not None:
+                    hv.setdefault(out["description"], []).append(f"{mk['key']}:{out['point']}({out['price']})")
+    return hv
 
 def veri_cek(spor, saat=36):
     now = time.time()
-    if spor in veri_cache and now - veri_cache[spor]["t"] < 10800:
-        return veri_cache[spor]["d"]
+    if spor in veri_cache and now - veri_cache[spor]["t"] < 10800: return veri_cache[spor]["d"]
     res = {"maclar": [], "ana": [], "alt": [], "sakat": {}, "hata": ""}
-    if spor == "basketball_nba":
-        res["sakat"] = sakatlik_cek()
+    if spor == "basketball_nba": res["sakat"] = sakatlik_cek()
     dom = "api." + "the-odds-api.com"
     bitis = (datetime.now(timezone.utc) + timedelta(hours=saat)).strftime('%Y-%m-%dT%H:%M:%SZ')
     try:
-        r = requests.get(f"https://{dom}/v4/sports/{spor}/odds", params={
-            "apiKey": ODDS_API_KEY, "regions": "us,eu", "markets": "totals",
-            "oddsFormat": "decimal", "commenceTimeTo": bitis
-        }, timeout=12)
+        r = requests.get(f"https://{dom}/v4/sports/{spor}/odds", params={"apiKey": ODDS_API_KEY, "regions": "us,eu", "markets": "totals", "oddsFormat": "decimal", "commenceTimeTo": bitis}, timeout=12)
         if r.status_code != 200:
             res["hata"] = f"API Kod: {r.status_code}"
             return res
         for m in r.json():
             ad = f"{m.get('home_team')} - {m.get('away_team')}"
             res["maclar"].append(ad)
-            pr1 = requests.get(f"https://{dom}/v4/sports/{spor}/events/{m.get('id')}/odds", params={
-                "apiKey": ODDS_API_KEY, "regions": "us,eu",
-                "markets": "player_points,player_rebounds,player_assists", "oddsFormat": "decimal"
-            }, timeout=8)
-            if pr1.status_code == 200:
-                res["ana"].append({"mac": ad, "havuz": havuz_birlestir(pr1.json().get("bookmakers", []))})
-            pr2 = requests.get(f"https://{dom}/v4/sports/{spor}/events/{m.get('id')}/odds", params={
-                "apiKey": ODDS_API_KEY, "regions": "us,eu",
-                "markets": "player_points_alternate,player_rebounds_alternate,player_assists_alternate", "oddsFormat": "decimal"
-            }, timeout=8)
-            if pr2.status_code == 200:
-                res["alt"].append({"mac": ad, "havuz": havuz_birlestir(pr2.json().get("bookmakers", []))})
+            pr1 = requests.get(f"https://{dom}/v4/sports/{spor}/events/{m.get('id')}/odds", params={"apiKey": ODDS_API_KEY, "regions": "us,eu", "markets": "player_points,player_rebounds,player_assists", "oddsFormat": "decimal"}, timeout=8)
+            if pr1.status_code == 200: res["ana"].append({"mac": ad, "havuz": havuz_birlestir(pr1.json().get("bookmakers", []))})
+            pr2 = requests.get(f"https://{dom}/v4/sports/{spor}/events/{m.get('id')}/odds", params={"apiKey": ODDS_API_KEY, "regions": "us,eu", "markets": "player_points_alternate,player_rebounds_alternate,player_assists_alternate", "oddsFormat": "decimal"}, timeout=8)
+            if pr2.status_code == 200: res["alt"].append({"mac": ad, "havuz": havuz_birlestir(pr2.json().get("bookmakers", []))})
         if res["maclar"]: veri_cache[spor] = {"t": now, "d": res}
     except Exception as e: res["hata"] = str(e)
     return res
-    def analiz_yap(lig, veri):
+
+def analiz_yap(lig, veri):
     s = len(veri["maclar"])
-    p = f"Sen uzman bir {lig} analistisin. MAÇLAR ({s}): {veri['maclar']} | SAKATLAR: {veri['sakat']} | ANA HAVUZ: {veri['ana']} | ALT HAVUZ: {veri['alt']}. KURALLAR: 1) Sayı, Ribaund ve Asist marketlerini eşit dağıtmak zorunda değilsin; takım oyun tarzına ve sakatlıklara göre o gün gelme ihtimali en yüksek, en mantıklı bahis hangisiyse özgürce onu seç (hem yıldızlar hem rol oyuncuları). 2) Asla maç sonucu, handikap veya takım toplam sayı verme, sadece Oyuncu Sayı/Ribaund/Asist ver. 3) İlk 2 bölümde SADECE ANA HAVUZ sayılarını kullan, baremi yuvarlama (5.5 ise 5.5 Üst / 6+ yaz). 4) EN NET 3 KİLİT TERCİH mutlaka 3 FARKLI MAÇTAN seçilsin. 5) MERDİVEN ADAYI yukarıdakilerden FARKLI, ALT HAVUZ listesinde en az 3 kademesi açık olan bir oyuncu olsun ve İddaa formatında (15+ / 18+ / 21+) yaz. 6) Sakatlık listesinde olmayan oyuncuya sakat deme. Maddeler arası 1 boş satır bırak, yıldız (*) kullanma.\n\nŞABLON:\n🔒 {lig} EN NET 3 KİLİT TERCİH\n\n1) [1. Farklı Maç]\n🎯 [Oyuncu] — [Ana Barem Üst] ([Tam Sayı+]) (Oran: [Oran])\n📌 Neden: [1-2 kısa cümle]\n\n2) [2. Farklı Maç]\n🎯 [Oyuncu] — [Ana Barem Üst] ([Tam Sayı+]) (Oran: [Oran])\n📌 Neden: [1-2 kısa cümle]\n\n3) [3. Farklı Maç]\n🎯 [Oyuncu] — [Ana Barem Üst] ([Tam Sayı+]) (Oran: [Oran])\n📌 Neden: [1-2 kısa cümle]\n\n━━━━━━━━━━━━━━━━━━━━\n\n📋 TÜM {lig} BÜLTENİ ({s} MAÇ)\n\n1) [Maç]\n🎯 [Oyuncu] — [Ana Barem Üst] ([Tam Sayı+]) (Oran: [Oran])\n📌 Neden: [1-2 kısa cümle]\n\n(Tüm {s} maçı aralarında 1 boş satırla yaz)\n\n━━━━━━━━━━━━━━━━━━━━\n\n🪜 {lig} MERDİVEN ADAYI\n\n👤 [Farklı Oyuncu] ([Maç])\n📈 Basamaklar: [1. Basamak]+ / [2. Basamak]+ / [3. Basamak]+\n📌 Neden: [1-2 kısa cümle]"
+    p = f"Sen uzman bir {lig} analistisin. MAÇLAR ({s}): {veri['maclar']} | SAKATLAR: {veri['sakat']} | ANA: {veri['ana']} | ALT: {veri['alt']}. KURALLAR: 1) Sayı, Ribaund, Asist eşit dağıtma; oyun tarzına ve sakatlıklara göre en mantıklı bahis hangisiyse onu seç (yıldızlar ve rol oyuncuları). 2) Sadece Oyuncu Sayı/Ribaund/Asist ver. 3) İlk 2 bölümde SADECE ANA sayılarını kullan, yuvarlama (5.5 ise 5.5 Üst / 6+ yaz). 4) EN NET 3 KİLİT TERCİH 3 FARKLI MAÇTAN olsun. 5) MERDİVEN ADAYI farklı oyuncu ve ALT listesinde 3+ kademesi açık olsun (15+ / 18+ / 21+). 6) Sakat uydurma, maddeler arası 1 boş satır bırak, yıldız (*) kullanma.\n\nŞABLON:\n🔒 {lig} EN NET 3 KİLİT TERCİH\n\n1) [1. Farklı Maç]\n🎯 [Oyuncu] — [Ana Barem Üst] ([Tam Sayı+]) (Oran: [Oran])\n📌 Neden: [1-2 kısa cümle]\n\n2) [2. Farklı Maç]\n🎯 [Oyuncu] — [Ana Barem Üst] ([Tam Sayı+]) (Oran: [Oran])\n📌 Neden: [1-2 kısa cümle]\n\n3) [3. Farklı Maç]\n🎯 [Oyuncu] — [Ana Barem Üst] ([Tam Sayı+]) (Oran: [Oran])\n📌 Neden: [1-2 kısa cümle]\n\n━━━━━━━━━━━━━━━━━━━━\n\n📋 TÜM {lig} BÜLTENİ ({s} MAÇ)\n\n1) [Maç]\n🎯 [Oyuncu] — [Ana Barem Üst] ([Tam Sayı+]) (Oran: [Oran])\n📌 Neden: [1-2 kısa cümle]\n\n(Tüm {s} maçı aralarında 1 boş satırla yaz)\n\n━━━━━━━━━━━━━━━━━━━━\n\n🪜 {lig} MERDİVEN ADAYI\n\n👤 [Farklı Oyuncu] ([Maç])\n📈 Basamaklar: [1. Basamak]+ / [2. Basamak]+ / [3. Basamak]+\n📌 Neden: [1-2 kısa cümle]"
     return ai_sor(p)
 
 @bot.message_handler(commands=['start', 'yardim'])
@@ -125,8 +105,7 @@ def cmd_start(m):
 @bot.message_handler(commands=['yenile'])
 def cmd_yenile(m):
     if not yetkili(m): return
-    veri_cache.clear()
-    yanit_cache.clear()
+    veri_cache.clear(); yanit_cache.clear()
     bot.reply_to(m, "🔄 Hafıza sıfırlandı!")
 
 @bot.message_handler(commands=['analiz', 'euroleague'])
@@ -136,26 +115,23 @@ def cmd_tam(m):
     lig = "EUROLEAGUE" if el else "NBA"
     k = f"{lig}_{(datetime.now(timezone.utc) + timedelta(hours=3)).strftime('%Y-%m-%d')}"
     if k in yanit_cache: return gonder(m.chat.id, yanit_cache[k])
-    bot.reply_to(m, f"⏳ {lig} geniş oyuncu havuzu taranıyor...")
+    bot.reply_to(m, f"⏳ {lig} analiz ediliyor...")
     v = veri_cek("basketball_euroleague" if el else "basketball_nba", 72 if el else 36)
     if not v["maclar"]: return bot.reply_to(m, f"⚠️ Veri alınamadı ({v.get('hata', 'Maç yok')})")
     try:
-        res = analiz_yap(lig, v)
-        yanit_cache[k] = res
-        gonder(m.chat.id, res)
+        res = analiz_yap(lig, v); yanit_cache[k] = res; gonder(m.chat.id, res)
     except Exception as e: bot.reply_to(m, f"⚠️ Hata: {e}")
 
 @bot.message_handler(commands=['value', 'elvalue'])
 def cmd_value(m):
     el = m.text.startswith('/elvalue')
     if not yetkili(m) or spam(m.chat.id, "val"): return
-    lig = "EUROLEAGUE" if el else "NBA"
-    spor = "basketball_euroleague" if el else "basketball_nba"
+    lig, spor = ("EUROLEAGUE", "basketball_euroleague") if el else ("NBA", "basketball_nba")
     bot.reply_to(m, f"💎 {lig} oyun tarzları ve eksik boşluklarına göre Value bahisler taranıyor...")
     veri_cache.pop(spor, None)
     v = veri_cek(spor, 72 if el else 36)
     if not v["maclar"]: return bot.reply_to(m, f"⚠️ {lig} verisi alınamadı.")
-    p = f"Sen {lig} istatistik ve oyun tarzı uzmanısın. MAÇLAR: {v['maclar']} | SAKATLAR: {v['sakat']} | ANA BAREMLER: {v['ana']}. Takım oyun tarzlarına (tempo, boyalı alan savunması, asist izni) ve SAKATLAR listesindeki gerçek eksiklerin bıraktığı sayı/ribaund/asist boşluklarına göre 3 FARKLI MAÇTAN en değerli (VALUE) 3 oyuncu tercihini seç. Sakatlık uydurma, baremi yuvarlama (5.5 ise 5.5 Üst / 6+ yaz), yıldız (*) kullanma, maddeler arası 1 boş satır bırak.\n\nŞABLON:\n💎 {lig} VALUE (OYUN TARZI & EKSİK) TERCİHLERİ\n\n1) [Maç]\n🔍 Etken: [Oyun Tarzı / Eksik]\n🎯 Value: [Oyuncu] — [Barem Üst] ([Tam Sayı+]) (Oran: [Oran])\n📌 Analiz: [2 kısa cümle]\n\n(3 farklı maçı bu şablonla yaz)"
+    p = f"Sen {lig} istatistik uzmanısın. MAÇLAR: {v['maclar']} | SAKATLAR: {v['sakat']} | ANA: {v['ana']}. Takım oyun tarzlarına (tempo, boyalı alan savunması, asist izni) ve SAKATLAR listesindeki gerçek eksiklerin bıraktığı sayı/ribaund/asist boşluklarına göre 3 FARKLI MAÇTAN en değerli (VALUE) 3 oyuncu tercihini seç. Sakat uydurma, baremi yuvarlama (5.5 ise 5.5 Üst / 6+ yaz), yıldız (*) kullanma, maddeler arası 1 boş satır bırak.\n\nŞABLON:\n💎 {lig} VALUE (OYUN TARZI & EKSİK) TERCİHLERİ\n\n1) [Maç]\n🔍 Etken: [Oyun Tarzı / Eksik]\n🎯 Value: [Oyuncu] — [Barem Üst] ([Tam Sayı+]) (Oran: [Oran])\n📌 Analiz: [2 kısa cümle]\n\n(3 farklı maçı bu şablonla yaz)"
     try: gonder(m.chat.id, ai_sor(p))
     except Exception as e: bot.reply_to(m, f"⚠️ Hata: {e}")
 
@@ -167,7 +143,7 @@ def cmd_paylas(m):
     bot.reply_to(m, f"✍️ {lig} kanal metni hazırlanıyor...")
     v = veri_cek("basketball_euroleague" if el else "basketball_nba", 72 if el else 36)
     if not v["maclar"]: return bot.reply_to(m, f"⚠️ Veri yok ({v.get('hata', '')})")
-    p = f"SAKATLAR: {v['sakat']} | ANA HAVUZ ({lig}): {v['ana']}. Sadece OYUNCU bahisi (Sayı, Ribaund veya Asist arasından en mantıklı 3 tanesini) 3 FARKLI MAÇTAN seç, baremi yuvarlama (5.5 ise 5.5 Üst / 6+ yaz). Sakatlık uydurma. Telegram kanalında paylaşılacak akıcı, samimi 'ben' diliyle gönderi hazırla. Yıldız (*) kullanma, maddeler arası 1 boş satır bırak, en alta beğeni isteyen kapanış ekle."
+    p = f"SAKATLAR: {v['sakat']} | ANA ({lig}): {v['ana']}. Sadece OYUNCU bahisi (en mantıklı 3 tanesini) 3 FARKLI MAÇTAN seç, yuvarlama (5.5 ise 5.5 Üst / 6+ yaz). Sakat uydurma. Telegram kanalında doğrudan paylaşılacak akıcı, samimi 'ben' diliyle gönderi hazırla. Yıldız (*) kullanma, maddeler arası 1 boş satır bırak, en alta beğeni isteyen kapanış ekle."
     try: gonder(m.chat.id, ai_sor(p))
     except Exception as e: bot.reply_to(m, f"⚠️ Hata: {e}")
 
@@ -179,54 +155,4 @@ def cmd_kupon(m):
     bot.reply_to(m, f"🎟️ {lig} Kasa Katlama kombinesi hazırlanıyor...")
     v = veri_cek("basketball_euroleague" if el else "basketball_nba", 72 if el else 36)
     if not v["maclar"]: return bot.reply_to(m, f"⚠️ Veri yok ({v.get('hata', '')})")
-    p = f"SAKATLAR: {v['sakat']} | ANA HAVUZ ({lig}): {v['ana']}. SADECE standart ana oyuncu baremlerinden 2 FARKLI MAÇTAN en sağlam 2 oyuncu tercihini seç. Yıldız (*) veya İngilizce terim kullanma! Baremi yuvarlama (5.5 ise 5.5 Üst / 6+ yaz). Yurt dışı oranını API'den al, İddaa tahmini oranını ise yurt dışı oranının %12-15 altı olarak hesapla ve çarpımlarını yaz.\n\nŞABLON:\n🎟️ {lig} GECENİN KASA KATLAMA KOMBİNESİ\n\n1) [1. Maç]\n🎯 [Oyuncu Adı] — [Barem Üst] / [Tam Sayı+]\n📊 Yurt Dışı: [YD Oran] | İddaa Tahmini: [İddaa Oran]\n📌 Neden: [1 kısa cümle]\n\n2) [2. Maç]\n🎯 [Oyuncu Adı] — [Barem Üst] / [Tam Sayı+]\n📊 Yurt Dışı: [YD Oran] | İddaa Tahmini: [İddaa Oran]\n📌 Neden: [1 kısa cümle]\n\n━━━━━━━━━━━━━━━━━━━━\n💰 Toplam Oran: Yurt Dışı [YD Toplam] | İddaa ~[İddaa Toplam]"
-    try: gonder(m.chat.id, ai_sor(p))
-    except Exception as e: bot.reply_to(m, f"⚠️ Hata: {e}")
-
-@bot.message_handler(commands=['mac', 'elmac'])
-def cmd_tek(m):
-    if not yetkili(m): return
-    el = m.text.startswith('/elmac')
-    ad = m.text.replace('/elmac', '').replace('/mac', '').strip()
-    if not ad: return bot.reply_to(m, "Örnek: /mac Boston - Cleveland")
-    bot.reply_to(m, f"🔍 {ad} analiz ediliyor...")
-    v = veri_cek("basketball_euroleague" if el else "basketball_nba", 96 if el else 36)
-    p = f"SAKATLAR: {v['sakat']} | ANA: {v['ana']} | ALT: {v['alt']}. '{ad}' maçı için standart ana baremlerden En Net Sayı, En Net Ribaund, En Net Asist tercihini ve alternatif baremi açık farklı bir oyuncudan 3 basamaklı Merdiven Adayını yaz. Sakatlık uydurma, yıldız (*) kullanma, maddeler arası 1 boş satır bırak."
-    try: gonder(m.chat.id, ai_sor(p))
-    except Exception as e: bot.reply_to(m, f"⚠️ Hata: {e}")
-
-def zamanlayici():
-    ng, eg = None, None
-    while True:
-        try:
-            tr = datetime.now(timezone.utc) + timedelta(hours=3)
-            g = tr.strftime("%Y-%m-%d")
-            if YETKILI_ID != 0 and tr.hour == 23 and tr.minute == 0 and ng != g:
-                ng = g
-                veri_cache.clear()
-                v = veri_cek("basketball_nba", 36)
-                if v["maclar"]:
-                    s = analiz_yap("NBA", v)
-                    yanit_cache[f"NBA_{g}"] = s
-                    gonder(YETKILI_ID, "🌙 Saat 23:00 Otomatik NBA Analizi:\n\n" + s)
-            if YETKILI_ID != 0 and tr.hour == 18 and tr.minute == 30 and eg != g:
-                eg = g
-                veri_cache.clear()
-                v = veri_cek("basketball_euroleague", 12)
-                if v["maclar"]:
-                    s = analiz_yap("EUROLEAGUE", v)
-                    yanit_cache[f"EUROLEAGUE_{g}"] = s
-                    gonder(YETKILI_ID, "🇪🇺 Saat 18:30 Otomatik EuroLeague Analizi:\n\n" + s)
-        except Exception: pass
-        time.sleep(30)
-
-def baslat():
-    while True:
-        try:
-            bot.remove_webhook()
-            bot.infinity_polling(timeout=20, long_polling_timeout=10)
-        except Exception: time.sleep(3)
-
-threading.Thread(target=baslat, daemon=True).start()
-threading.Thread(target=zamanlayici, daemon=True).start()
-app.run(host="0.0.0.0", port=int(os.environ.get("PORT", 10000)))
+    
