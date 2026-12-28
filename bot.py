@@ -104,12 +104,15 @@ def cmd_value(m):
     el = m.text.startswith('/elvalue')
     if not yetkili(m) or spam(m.chat.id, "val"): return
     lig, spor = ("EUROLEAGUE", "basketball_euroleague") if el else ("NBA", "basketball_nba")
-    bot.reply_to(m, f"💎 {lig} oyun tarzları ve eksik boşluklarına göre Value bahisler taranıyor...")
-    veri_cache.pop(spor, None); v = veri_cek(spor, 72 if el else 36)
+    k = f"VAL_{lig}_{(datetime.now(timezone.utc) + timedelta(hours=3)).strftime('%Y-%m-%d')}"
+    if k in yanit_cache: return gonder(m.chat.id, yanit_cache[k])
+    bot.reply_to(m, f"💎 {lig} oyun tarzları ve eşleşmelere göre en değerli Value bahisler taranıyor...")
+    v = veri_cek(spor, 72 if el else 36)
     if not v["maclar"]: return bot.reply_to(m, f"⚠️ {lig} verisi alınamadı.")
-    p = f"{lig} istatistik uzmanısın. MAÇLAR: {v['maclar']} | SAKATLAR: {v['sakat']} | ANA: {v['ana']}. Takım oyun tarzlarına (tempo, boyalı alan savunması, asist izni) ve SAKATLAR listesindeki yıldızların yokluğunda rolü/dakikası artacak yan parça oyuncularına odaklanarak 3 FARKLI MAÇTAN en değerli (VALUE) 3 oyuncu tercihini (Sayı, Ribaund veya Asist) seç. Sakat uydurma, yuvarlama (5.5 ise 5.5 Üst / 6+ yaz), yıldız (*) kullanma, maddeler arası 1 boş satır bırak.\n\nŞABLON:\n💎 {lig} VALUE (OYUN TARZI & EKSİK) TERCİHLERİ\n\n1) [Maç]\n🔍 Etken: [Oyun Tarzı / Eksik]\n🎯 Value: [Oyuncu] — [Barem Üst] ([Tam Sayı+]) (Oran: [Oran])\n📌 Analiz: [2 kısa cümle]\n\n(3 farklı maçı bu şablonla yaz)"
-    try: gonder(m.chat.id, ai_sor(p))
+    p = f"{lig} istatistik ve takım temposu uzmanısın. MAÇLAR: {v['maclar']} | ANA: {v['ana']}. Takım oyun tarzlarına (tempo, boyalı alan savunması, asist izni, ribaund zaafı) ve rotasyon rollerine göre 3 FARKLI MAÇTAN en değerli (VALUE) 3 oyuncu tercihini (yıldızlar ve rol oyuncuları dahil) seç. HİÇBİR oyuncuya sakat/yok deme, sadece oyun tarzı ve eşleşme yaz! Barem tam sayı karşılığını daima 0.5 ekleyerek hesapla (Örn: 7.5 Üst = 8+, 5.5 Üst = 6+, 8.5 Üst = 9+), asla aşağı yazma. Yıldız (*) kullanma, maddeler arası 1 boş satır bırak.\n\nŞABLON:\n💎 {lig} VALUE (OYUN TARZI & EŞLEŞME) TERCİHLERİ\n\n1) [Maç]\n🔍 Etken: [Takım Oyun Tarzı / Eşleşme Avantajı]\n🎯 Value: [Oyuncu] — [Barem Üst] ([Tam Sayı+]) (Oran: [Oran])\n📌 Analiz: [2 kısa cümle]\n\n(3 farklı maçı bu şablonla yaz)"
+    try: res = ai_sor(p); yanit_cache[k] = res; gonder(m.chat.id, res)
     except Exception as e: bot.reply_to(m, f"⚠️ Hata: {e}")
+
 
 @bot.message_handler(commands=['paylas', 'elpaylas'])
 def cmd_paylas(m):
