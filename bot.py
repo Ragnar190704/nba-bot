@@ -43,9 +43,11 @@ def ai_sor(prompt):
 
 def sakatlik_cek():
     try:
-        r = requests.get("https://espn.com", timeout=8).json()
+        u = "https://" + "site.api." + "espn" + ".com/apis/site/v2/sports/basketball/nba/injuries"
+        r = requests.get(u, timeout=8).json()
         return {t.get("team", {}).get("displayName", ""): [f"{i.get('athlete',{}).get('displayName','')} ({i.get('status','')})" for i in t.get("injuries", [])] for t in r.get("injuries", [])}
     except Exception: return {}
+        
         
     
 
@@ -79,7 +81,8 @@ def veri_cek(spor, saat=36):
 
 def analiz_yap(lig, v):
     s = len(v["maclar"])
-    p = f"Uzman {lig} analistisin. MAÇLAR: {v['maclar']} | SAKATLAR/EKSİKLER: {v['sakat']} | GÜNCEL OYUNCU HAVUZU: {v['ana']} | ALTERNATİF: {v['alt']}. KURALLAR: 1) Yıldız oyuncu seçme zorunluluğun KESİNLİKLE yok; sakat/eksik oyuncular yüzünden süresi ve rolü artan yan parçaları, bench oyuncularını ve takım oyun tarzından/eşleşmeden en çok faydalanan en net tercihi seç. 2) Sakat veya Out durumundaki oyuncuları asla yazma; sadece 2026-2027 güncel kadrolarındaki sağlıklı oyuncuları yaz. 3) Parantez içindeki tam sayı baremin sadece 0.5 fazlası olsun (Örn: 15.5 Sayı Üst -> (16+), 7.5 Ribaund Üst -> (8+), 5.5 Asist Üst -> (6+)). 4) Sayı, Ribaund ve Asist seçeneklerini maçın temposuna ve eksiklere göre dengeli dağıt. 5) Bülten {s} maç ise {s} maçın TAMAMINI eksiksiz yaz. ŞABLON:\n🔒 {lig} EN NET 3 KİLİT TERCİH\n\n1) [Maç]\n🎯 [Oyuncu] — [Barem + Sayı/Ribaund/Asist Üst] ([Tam Sayı+]) (Oran: [Oran])\n📌 Neden: [Oyun tarzı ve eksik etkisini anlatan 1 kısa cümle]\n\n(İlk 3 maçı bu şablonla yaz)\n\n━━━━━━━━━━━━━━━━━━━━\n\n📋 TÜM {lig} BÜLTENİ ({s} MAÇ)\n\n1) [Maç]\n🎯 [Oyuncu] — [Barem + Sayı/Ribaund/Asist Üst] ([Tam Sayı+]) (Oran: [Oran])\n📌 Neden: [Oyun tarzı ve eksik etkisini anlatan 1 kısa cümle]\n\n({s} maçın tamamını bu şablonla yaz)\n\n━━━━━━━━━━━━━━━━━━━━\n\n🪜 {lig} MERDİVEN ADAYI\n\n👤 [Oyuncu] ([Maç])\n📈 Basamaklar: [Tam sayı basamaklar, Örn: 15+ / 18+ / 21+ Sayı]\n📌 Neden: [1 kısa cümle]"
+    p = f"Uzman {lig} analistisin. MAÇLAR: {v['maclar']} | SAKATLAR/EKSİKLER: {v['sakat']} | GÜNCEL OYUNCU HAVUZU: {v['ana']} | ALTERNATİF: {v['alt']}. KURALLAR: 1) Yıldız oyuncu seçme zorunluluğun KESİNLİKLE yok; sakat/eksik oyuncular yüzünden süresi ve rolü artan yan parçaları veya takım oyun tarzından en çok faydalanan en net tercihi seç. 2) Sakat veya Out durumundaki oyuncuları asla yazma; sadece 2026-2027 güncel kadrolarındaki sağlıklı oyuncuları yaz. 3) Parantez içindeki tam sayı baremin sadece 0.5 fazlası olsun (Örn: 7.5 Ribaund Üst -> (8+), 15.5 Sayı Üst -> (16+), 5.5 Asist Üst -> (6+)). 4) Sayı, Ribaund ve Asist seçeneklerini maçın temposuna ve eksiklere göre dengeli dağıt. 5) 'Neden' kısmında klişe laflar ('rahat aşar', 'yüksek ortalamasıyla') YASAK; mutlaka varsa maçtaki somut sakat/eksik isimlerini, rakibin oyun tarzını (tempo, dış şut hacmi, boyalı alan savunma zaafı vb.) ve oyuncunun rol/süre değişimini 2 net cümleyle açıkla. 6) Bülten {s} maç ise {s} maçın TAMAMINI eksiksiz yaz. ŞABLON:\n🔒 {lig} EN NET 3 KİLİT TERCİH\n\n1) [Maç]\n🎯 [Oyuncu] — [Barem + Sayı/Ribaund/Asist Üst] ([Tam Sayı+]) (Oran: [Oran])\n📌 Neden: [Somut eksikler + rakip oyun tarzı + rol etkisi]\n\n(İlk 3 maçı bu şablonla yaz)\n\n━━━━━━━━━━━━━━━━━━━━\n\n📋 TÜM {lig} BÜLTENİ ({s} MAÇ)\n\n1) [Maç]\n🎯 [Oyuncu] — [Barem + Sayı/Ribaund/Asist Üst] ([Tam Sayı+]) (Oran: [Oran])\n📌 Neden: [Somut eksikler + rakip oyun tarzı + rol etkisi]\n\n({s} maçın tamamını bu şablonla yaz)\n\n━━━━━━━━━━━━━━━━━━━━\n\n🪜 {lig} MERDİVEN ADAYI\n\n👤 [Oyuncu] ([Maç])\n📈 Basamaklar: [Tam sayı basamaklar, Örn: 15+ / 18+ / 21+ Sayı]\n📌 Neden: [Somut oyun tarzı ve eşleşme avantajı]"
+
     return ai_sor(p)
 
 
